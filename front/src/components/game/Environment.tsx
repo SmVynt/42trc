@@ -28,7 +28,7 @@ const World = () => {
 
     return (
         <>
-            <RigidBody type="fixed" colliders="trimesh">
+            <RigidBody type="fixed" colliders="trimesh" userData={{ type: 'ground' }}>
                 <primitive object={clonedScene} />
             </RigidBody>
             <SpawnFromJSON

@@ -14,6 +14,14 @@ import { convertToUnlit } from './utils/unlitMaterial'
 import { fishingActive, inventoryActive } from './fishing/FishingState'
 import { SLOT_MACHINE_INTERACTION_RADIUS, SLOT_MACHINE_POSITION } from './SlotMachine3D'
 
+const WATER_LEVEL = 0.25          // same height as <Water> in Environment.tsx
+const FISHING_RAY_DISTANCE = 2.5  // how far in front of the player water is checked
+const FISHING_RAY_ANGLES = [0] // can also be an array for a range [-Math.PI / 12, 0, Math.PI / 12] = [-15°,15°]
+const FISHING_CHECK_INTERVAL = 0.2 // seconds between checks
+
+// No ground at all, or ground below the water line, counts as water
+const isWater = (height: number | null) => height === null || height < WATER_LEVEL
+
 interface PlayerModelProps {
   user: any
   controlsRef: React.MutableRefObject<CharacterControls | null>
@@ -111,12 +119,12 @@ const PlayerModel = ({ user, controlsRef, controllerRef }: PlayerModelProps) => 
   )
 }
 
-const Player = ({ user, isPaused = false, onSlotNearby, onPositionChange }: { user: any; isPaused?: boolean; onSlotNearby?: (nearby: boolean) => void; onPositionChange?: (position: PlayerPosition) => void }) => {
+const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onPositionChange }: { user: any; isPaused?: boolean; onSlotNearby?: (nearby: boolean) => void; onFishingSpotNearby?: (nearby: boolean) => void; onPositionChange?: (position: PlayerPosition) => void }) => {
   const keysPressed = useRef<Record<string, boolean>>({})
   const lastMovementSendTime = useRef<number>(0)
   const movementUpdateInterval = 50 // ms (20 updates per second)
   const controlsRef = useRef<CharacterControls | null>(null)
-  const { world } = useRapier()
+  const { world, rapier } = useRapier()
   const { gl } = useThree()
   const isRotatingCamera = useRef(false)
 
@@ -124,6 +132,18 @@ const Player = ({ user, isPaused = false, onSlotNearby, onPositionChange }: { us
   const wasNearSlot = useRef(false)
   const lastPositionUpdateTime = useRef(0)
 
+  const wasNearWater = useRef(false)
+  const lastWaterCheckTime = useRef(0)
+
+  // Height of the ground at (x, z); only the ground counts, trees/players are ignored
+  const groundHeightAt = (x: number, z: number): number | null => {
+    const ray = new rapier.Ray({ x, y: 50, z }, { x: 0, y: -1, z: 0 })
+    const hit = world.castRay(
+      ray, 100, true, undefined, undefined, undefined, undefined,
+      (collider) => (collider.parent()?.userData as { type?: string } | undefined)?.type === 'ground',
+    )
+    return hit ? 50 - hit.timeOfImpact : null
+  }
   // Create the KinematicCharacterController after mount (WASM must be ready)
   useEffect(() => {
     const ctrl = world.createCharacterController(GameConfig.CHARACTER_OFFSET)
@@ -331,6 +351,27 @@ const Player = ({ user, isPaused = false, onSlotNearby, onPositionChange }: { us
           { y: controlsRef.current.currentRotationY },
           controlsRef.current.getState()
         )
+      }
+    }
+
+    // Fishing: allowed when standing on land and any of the 3 rays in front hits water
+    if (controlsRef.current && onFishingSpotNearby && state.clock.elapsedTime - lastWaterCheckTime.current >= FISHING_CHECK_INTERVAL) {
+      lastWaterCheckTime.current = state.clock.elapsedTime
+      const pos = controlsRef.current.getPosition()
+      const rotY = controlsRef.current.currentRotationY
+
+      const standingInWater = isWater(groundHeightAt(pos.x, pos.z))
+      const waterInFront = FISHING_RAY_ANGLES.some((angle) =>
+        isWater(groundHeightAt(
+          pos.x + Math.sin(rotY + angle) * FISHING_RAY_DISTANCE,
+          pos.z + Math.cos(rotY + angle) * FISHING_RAY_DISTANCE,
+        )),
+      )
+
+      const nearWater = !standingInWater && waterInFront
+      if (nearWater !== wasNearWater.current) {
+        wasNearWater.current = nearWater
+        onFishingSpotNearby(nearWater)
       }
     }
 
