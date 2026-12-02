@@ -8,20 +8,24 @@ import { GameConfig } from './utils/gameConfig'
 import World from './Environment'
 import { useAuth } from '../../hooks/useAuth'
 import FishingOverlay from './fishing/FishingOverlay'
+import LeaderboardOverlay from './LeaderboardOverlay'
 import type { PlayerPosition } from './Player'
 
 const Game = ({ isOverlayOpen = false, onSlotNearby, onPicnicTableNearby, onPositionChange }: { isOverlayOpen?: boolean; onSlotNearby?: (nearby: boolean) => void; onPicnicTableNearby?: (nearby: boolean) => void; onPositionChange?: (position: PlayerPosition) => void }) => {
   const { user } = useAuth()
+  const [canFish, setCanFish] = useState(false)
   const [fishingOpen, setFishingOpen] = useState(false)
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false)
   const [equippedRodId, setEquippedRodId] = useState<number | null>(null)
   useEffect(() => {
   const onKey = (e: KeyboardEvent) => {
-    if (e.code === 'KeyF') setFishingOpen((v) => !v)
-    if (e.code === 'Escape') setFishingOpen(false)
+    if (e.code === 'KeyF') setFishingOpen((v) => (v ? false : canFish)) // open only near water, close anywhere
+    if (e.code === 'KeyL') setLeaderboardOpen((v) => !v)
+    if (e.code === 'Escape') { setFishingOpen(false); setLeaderboardOpen(false) }
   }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [])
+  }, [canFish])
 
   useEffect(() => {
     if (user?.equippedRodId != null) setEquippedRodId(user.equippedRodId)
@@ -38,7 +42,7 @@ const Game = ({ isOverlayOpen = false, onSlotNearby, onPicnicTableNearby, onPosi
         {/* <Lighting /> */}
         {/* <Physics debug> */}
         <Physics>
-          <Player user={user} isPaused={isOverlayOpen} onSlotNearby={onSlotNearby} onPicnicTableNearby={onPicnicTableNearby} onPositionChange={onPositionChange} />
+          <Player user={user} isPaused={isOverlayOpen || leaderboardOpen} onFishingSpotNearby={setCanFish} onSlotNearby={onSlotNearby} onPicnicTableNearby={onPicnicTableNearby} onPositionChange={onPositionChange} />
           <World />
         </Physics>
         <OtherPlayers />
@@ -49,6 +53,7 @@ const Game = ({ isOverlayOpen = false, onSlotNearby, onPicnicTableNearby, onPosi
       </Suspense>
     </Canvas>
   
+    {canFish && (
     <button
       onClick={() => setFishingOpen(!fishingOpen)}
       style={{
@@ -59,8 +64,9 @@ const Game = ({ isOverlayOpen = false, onSlotNearby, onPicnicTableNearby, onPosi
     >
       Fish
     </button>
-    
+    )}
     {fishingOpen && <FishingOverlay  equippedRodId={equippedRodId} onClose={() => setFishingOpen(false)} />}
+    {leaderboardOpen && <LeaderboardOverlay onClose={() => setLeaderboardOpen(false)} />}
     </>
   )
 }
