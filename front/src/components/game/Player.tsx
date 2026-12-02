@@ -1,3 +1,4 @@
+import { isInsidePicnicTableRadius } from './utils/picnicTable'
 import React, { useEffect, useRef, useMemo } from 'react'
 import { useThree, useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
@@ -119,7 +120,7 @@ const PlayerModel = ({ user, controlsRef, controllerRef }: PlayerModelProps) => 
   )
 }
 
-const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onPositionChange }: { user: any; isPaused?: boolean; onSlotNearby?: (nearby: boolean) => void; onFishingSpotNearby?: (nearby: boolean) => void; onPositionChange?: (position: PlayerPosition) => void }) => {
+const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onPicnicTableNearby, onPositionChange }: { user: any; isPaused?: boolean; onSlotNearby?: (nearby: boolean) => void; onFishingSpotNearby?: (nearby: boolean) => void; onPicnicTableNearby?: (nearby: boolean) => void; onPositionChange?: (position: PlayerPosition) => void }) => {
   const keysPressed = useRef<Record<string, boolean>>({})
   const lastMovementSendTime = useRef<number>(0)
   const movementUpdateInterval = 50 // ms (20 updates per second)
@@ -130,6 +131,7 @@ const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onP
 
   const controllerRef = useRef<any>(null)
   const wasNearSlot = useRef(false)
+  const wasNearPicnicTable = useRef(false)
   const lastPositionUpdateTime = useRef(0)
 
   const wasNearWater = useRef(false)
@@ -271,7 +273,7 @@ const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onP
         if (!joinedRef.current) {
           joinedRef.current = true
           const username = user?.intra || user?.username || `player_${gameSocket.playerId?.slice(0, 8)}`
-          gameSocket.joinRoom(1, username)
+          await gameSocket.joinRoom(1, username, user?.id)
         }
       } catch (error) {
         console.error('Failed to connect to game server:', error)
@@ -383,6 +385,14 @@ const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onP
       if (nearby !== wasNearSlot.current) {
         wasNearSlot.current = nearby
         onSlotNearby(nearby)
+      }
+    }
+
+    if (controlsRef.current && onPicnicTableNearby) {
+      const nearby = isInsidePicnicTableRadius(controlsRef.current.getPosition())
+      if (nearby !== wasNearPicnicTable.current) {
+        wasNearPicnicTable.current = nearby
+        onPicnicTableNearby(nearby)
       }
     }
 
