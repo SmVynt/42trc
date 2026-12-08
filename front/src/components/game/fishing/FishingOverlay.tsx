@@ -28,6 +28,7 @@ interface Rod {
 const BASE_GRAVITY = 0.00012
 const BASE_LIFT = 0.0002
 const BITE_WINDOW_MS = 900
+const RECAST_DELAY_MS = 800 // Space ignored this long after the result shows
  
 const castAgainStyle: React.CSSProperties = {
   marginTop: 18, padding: '8px 18px', borderRadius: 8, border: 'none',
@@ -229,8 +230,11 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
     const ready = status === 'lost' || (status === 'caught' && weight != null)
     if (!ready) return
 
+    const readyAt = performance.now() + RECAST_DELAY_MS
+    
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== 'Space' || e.repeat) return
+      if (performance.now() < readyAt) return
       e.preventDefault()
       cast()
     }
