@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"database/sql"
 	"errors"
 	"math"
 	"math/rand"
@@ -161,6 +162,17 @@ func incrementInventoryItem(tx *gorm.DB, inventoryID uint) error {
 		Update("quantity", gorm.Expr("quantity + ?", 1)).Error
 }
 
+// previousBestWeight returns the user's heaviest catch of this fish so far.
+// Valid is false if they never caught it.
+func previousBestWeight(tx *gorm.DB, userID, fishID uint) (sql.NullFloat64, error) {
+	var best sql.NullFloat64
+	err := tx.Model(&models.FishCatch{}).
+		Select("MAX(weight)").
+		Where("user_id = ? AND fish_id = ?", userID, fishID).
+		Row().Scan(&best)
+	return best, err
+}
+
 // CatchFish saves the user's pending fish (rolled by CastFish) as a catch.
 func CatchFish(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -199,23 +211,38 @@ func CatchFish(db *gorm.DB) gin.HandlerFunc {
 			Weight: weight,
 		}
 
+		// Previous best for this fish (Valid=false means first catch).
+		prevBest, err := previousBestWeight(db, user.ID, fish.ID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "Failed to load previous best."})
+			return
+		}
+
 		// Save the catch (leaderboard) and add the fish to the inventory together.
-		err := db.Transaction(func(tx *gorm.DB) error {
+		err = db.Transaction(func(tx *gorm.DB) error {
 			if err := tx.Create(&catch).Error; err != nil {
 				return err
 			}
 			return addFishToInventory(tx, user.ID, fishItemID(fish.Name))
 		})
+
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "Failed to save catch."})
 			return
 		}
 
-		c.JSON(http.StatusCreated, gin.H{
-			"message": "Fish caught.",
-			"catch":   catch,
-			"fish":    fish,
-		})
+		resp := gin.H{
+			"message":      "Fish caught.",
+			"catch":        catch,
+			"fish":         fish,
+			"firstCatch":   !prevBest.Valid,
+			"personalBest": prevBest.Valid && weight > prevBest.Float64,
+		}
+		if prevBest.Valid {
+			resp["previousBest"] = prevBest.Float64
+		}
+
+		c.JSON(http.StatusCreated, resp)
 	}
 }
 

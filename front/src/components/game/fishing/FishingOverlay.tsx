@@ -63,13 +63,14 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
 
   const [render, setRender] = useState({ bar: 0.5, fish: 0.5, prog: 0.4 })
   const [biteLeft, setBiteLeft] = useState(1)
+  const [record, setRecord] = useState<{ firstCatch: boolean; personalBest: boolean; previousBest?: number } | null>(null)
 
   // Each cast gets a number; responses from older casts are ignored
   const castSeq = useRef(0)
 
   const cast = () => {
     const seq = ++castSeq.current
-    setFish(null); setWeight(null); setBiteLeft(1)
+    setFish(null); setWeight(null); setRecord(null); setBiteLeft(1)
     setStatus('loading')
     http<CaughtFish>('/api/fishing/cast', {
       method: 'POST',
@@ -217,12 +218,16 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
   // Caught: tell the server to save the fish rolled on cast
   useEffect(() => {
     if (status !== 'caught' || !token) return
-    http<{ catch: { weight: number } }>('/api/fishing/catch', {
+    
+    http<{ catch: { weight: number }; firstCatch: boolean; personalBest: boolean; previousBest?: number }>('/api/fishing/catch', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then((data) => setWeight(data.catch.weight))
-      .catch((e) => { console.error('saving catch failed:', e); setStatus('lost') })
+    .then((data) => {
+      setRecord({ firstCatch: data.firstCatch, personalBest: data.personalBest, previousBest: data.previousBest })
+      setWeight(data.catch.weight)
+    })
+    .catch((e) => { console.error('saving catch failed:', e); setStatus('lost') })
   }, [status, token])
   
   // Result screen: Space casts again (once the catch is saved)
@@ -336,6 +341,15 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
             <p style={{ fontSize: 18, margin: '12px 0 0' }}>
               Caught a {fish?.name}{weight != null && ` — ${weight.toFixed(2)} kg`}!
             </p>
+            {record?.personalBest && (
+              <p style={{ margin: '8px 0 0', color: '#f4c430', fontWeight: 700 }}>
+                New personal best!{' '}
+                <span style={{ opacity: 0.7, fontWeight: 400 }}>(previous {record.previousBest?.toFixed(2)} kg)</span>
+              </p>
+            )}
+            {record?.firstCatch && (
+              <p style={{ margin: '8px 0 0', color: '#4cd17a', fontWeight: 700 }}>First {fish?.name}!</p>
+            )}
             <button
               onClick={cast}
               disabled={weight == null}
