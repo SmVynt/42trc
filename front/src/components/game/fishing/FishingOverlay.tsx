@@ -29,6 +29,11 @@ const BASE_GRAVITY = 0.00012
 const BASE_LIFT = 0.0002
 const BITE_WINDOW_MS = 900
  
+const castAgainStyle: React.CSSProperties = {
+  marginTop: 18, padding: '8px 18px', borderRadius: 8, border: 'none',
+  background: '#4cd17a', color: '#0f2233', fontWeight: 700, cursor: 'pointer',
+}
+
 type Status = 'loading' | 'no-rod' | 'casting' | 'bite' | 'playing' | 'caught' | 'lost'
 
 const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
@@ -58,6 +63,33 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
   const [render, setRender] = useState({ bar: 0.5, fish: 0.5, prog: 0.4 })
   const [biteLeft, setBiteLeft] = useState(1)
 
+  // Each cast gets a number; responses from older casts are ignored
+  const castSeq = useRef(0)
+
+  const cast = () => {
+    const seq = ++castSeq.current
+    setFish(null); setWeight(null); setBiteLeft(1)
+    setStatus('loading')
+    http<CaughtFish>('/api/fishing/cast', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((data) => {
+        if (seq !== castSeq.current) return
+        setFish(data)
+        fishSpeed.current = data.speed
+        escapeRate.current = data.escapeRate
+        barPos.current = 0.5; barVel.current = 0
+        fishPos.current = 0.5; progress.current = 0.4
+        setStatus('casting')
+      })
+      .catch((e) => {
+        if (seq !== castSeq.current) return
+        console.error('cast failed:', e)
+        setStatus('lost')
+      })
+  }
+
   useEffect(() => {
     fishingActive.current = true
     return () => { fishingActive.current = false }
@@ -80,22 +112,10 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
         lift.current = BASE_LIFT * rod.control
         gravity.current = BASE_GRAVITY / rod.control
  
-        return http<CaughtFish>('/api/fishing/cast', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        })
-          .then((data: CaughtFish) => {
-            if (cancelled) return
-            setFish(data)
-            fishSpeed.current = data.speed
-            escapeRate.current = data.escapeRate
-            barPos.current = 0.5; barVel.current = 0
-            fishPos.current = 0.5; progress.current = 0.4
-            setStatus('casting')
-          })
+        cast()
       })
       .catch((e) => { if (!cancelled) { console.error('fishing failed:', e); setStatus('lost') } })
-    return () => { cancelled = true }
+    return () => { cancelled = true; castSeq.current++ }
   }, [equippedRodId, token])
 
   // Casting: wait a random time, then the fish bites
@@ -203,6 +223,20 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
       .then((data) => setWeight(data.catch.weight))
       .catch((e) => { console.error('saving catch failed:', e); setStatus('lost') })
   }, [status, token])
+  
+  // Result screen: Space casts again (once the catch is saved)
+  useEffect(() => {
+    const ready = status === 'lost' || (status === 'caught' && weight != null)
+    if (!ready) return
+
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat) return
+      e.preventDefault()
+      cast()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [status, weight])
 
   return (
     <div
@@ -298,12 +332,20 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
             <p style={{ fontSize: 18, margin: '12px 0 0' }}>
               Caught a {fish?.name}{weight != null && ` — ${weight.toFixed(2)} kg`}!
             </p>
+            <button
+              onClick={cast}
+              disabled={weight == null}
+              style={{ ...castAgainStyle, opacity: weight == null ? 0.5 : 1, cursor: weight == null ? 'default' : 'pointer' }}
+            >
+              {weight == null ? 'Saving…' : 'Cast again'}
+            </button>
           </div>
         )}
         {status === 'lost' && (
           <div style={{ textAlign: 'center', padding: '30px 0' }}>
             <div style={{ fontSize: 48, opacity: 0.4 }}>🎣</div>
             <p style={{ fontSize: 18, margin: '12px 0 0' }}>Got away…</p>
+            <button onClick={cast} style={castAgainStyle}>Cast again</button>
           </div>
         )}
       </div>
