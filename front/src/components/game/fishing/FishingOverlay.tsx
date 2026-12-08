@@ -201,7 +201,7 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((data) => setWeight(data.catch.weight))
-      .catch((e) => console.error('saving catch failed:', e))
+      .catch((e) => { console.error('saving catch failed:', e); setStatus('lost') })
   }, [status, token])
 
   return (

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/SmVynt/42trc/back/internal/auth"
 	"github.com/SmVynt/42trc/back/models"
@@ -16,8 +17,16 @@ import (
 
 // pendingCasts holds the fish rolled by CastFish for each user until it is
 // caught. CatchFish only saves this fish, so the client can't pick one.
+// A cast expires after castTTL, so it can't be kept open and caught later.
+const castTTL = 5 * 60 * time.Second
+
+type pendingCast struct {
+	FishID uint
+	CastAt time.Time
+}
+
 var (
-	pendingCasts   = map[uint]uint{} // userID -> fishID
+	pendingCasts   = map[uint]pendingCast{}
 	pendingCastsMu sync.Mutex
 )
 
@@ -63,7 +72,7 @@ func CastFish(db *gorm.DB) gin.HandlerFunc {
 		}
 
 		pendingCastsMu.Lock()
-		pendingCasts[user.ID] = picked.ID
+		pendingCasts[user.ID] = pendingCast{FishID: picked.ID, CastAt: time.Now()}
 		pendingCastsMu.Unlock()
 
 		c.JSON(http.StatusOK, picked)
@@ -161,7 +170,7 @@ func CatchFish(db *gorm.DB) gin.HandlerFunc {
 		}
 
 		pendingCastsMu.Lock()
-		fishID, found := pendingCasts[user.ID]
+		cast, found := pendingCasts[user.ID]
 		delete(pendingCasts, user.ID)
 		pendingCastsMu.Unlock()
 
@@ -169,9 +178,13 @@ func CatchFish(db *gorm.DB) gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"message": "No fish on the line."})
 			return
 		}
+		if time.Since(cast.CastAt) > castTTL {
+			c.JSON(http.StatusBadRequest, gin.H{"message": "Cast expired."})
+			return
+		}
 
 		var fish models.Fish
-		if err := db.First(&fish, fishID).Error; err != nil {
+		if err := db.First(&fish, cast.FishID).Error; err != nil {
 			c.JSON(http.StatusNotFound, gin.H{"message": "Fish not found."})
 			return
 		}
