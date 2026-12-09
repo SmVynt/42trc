@@ -31,8 +31,13 @@ const BITE_WINDOW_MS = 900
 const RECAST_DELAY_MS = 800 // Space ignored this long after the result shows
  
 const castAgainStyle: React.CSSProperties = {
-  marginTop: 18, padding: '8px 18px', borderRadius: 8, border: 'none',
+  marginTop: 12, padding: '8px 18px', borderRadius: 8, border: 'none',
   background: '#4cd17a', color: '#0f2233', fontWeight: 700, cursor: 'pointer',
+}
+
+const centerStyle: React.CSSProperties = {
+  flex: 1, display: 'flex', flexDirection: 'column',
+  alignItems: 'center', justifyContent: 'center', gap: 8, textAlign: 'center',
 }
 
 type Status = 'loading' | 'no-rod' | 'casting' | 'bite' | 'playing' | 'caught' | 'lost'
@@ -258,7 +263,8 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: 320, padding: 24, borderRadius: 12,
+          width: 380, height: 460, padding: 28, borderRadius: 14, boxSizing: 'border-box',
+          display: 'flex', flexDirection: 'column',
           background: '#0f2233', color: '#e6f0f6', boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
         }}
       >
@@ -268,24 +274,24 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
         </div>
 
         {status === 'loading' && (
-          <div style={{ textAlign: 'center', padding: '40px 0', opacity: 0.7 }}>Loading…</div>
+          <div style={{ ...centerStyle, opacity: 0.7 }}>Loading…</div>
         )}
 
         {status === 'no-rod' && (
-          <div style={{ textAlign: 'center', padding: '40px 0', opacity: 0.85 }}>
+          <div style={{ ...centerStyle, opacity: 0.85 }}>
             Equip a rod in your inventory (I) first.
           </div>
         )}
 
         {status === 'casting' && (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={centerStyle}>
             <div style={{ fontSize: 48 }}>🎣</div>
-            <p style={{ fontSize: 16, marginTop: 12, opacity: 0.8 }}>Waiting for a bite…</p>
+            <p style={{ fontSize: 16, margin: 0, opacity: 0.8 }}>Waiting for a bite…</p>
           </div>
         )}
  
         {status === 'bite' && (
-          <div style={{ padding: '30px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+          <div style={{ ...centerStyle, gap: 16 }}>
             <p style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Press SPACE!</p>
             <div style={{ position: 'relative', width: '100%', height: 18, background: '#0a2e44', borderRadius: 9, overflow: 'hidden' }}>
               <div style={{
@@ -298,7 +304,7 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
         )}
 
         {status === 'playing' && (
-          <>
+          <div style={centerStyle}>
             <div style={{ display: 'flex', gap: 12, height: 280 }}>
               <div
                 onMouseDown={() => (holding.current = true)}
@@ -332,23 +338,23 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
             <p style={{ marginTop: 14, fontSize: 13, opacity: 0.75, textAlign: 'center' }}>
               Hold <b>Space</b> (or the mouse) to keep the fish in the green zone
             </p>
-          </>
+          </div>
         )}
 
         {status === 'caught' && (
-          <div style={{ textAlign: 'center', padding: '30px 0' }}>
+          <div style={centerStyle}>
             <div style={{ fontSize: 48 }}>🐟</div>
-            <p style={{ fontSize: 18, margin: '12px 0 0' }}>
+            <p style={{ fontSize: 18, margin: 0 }}>
               Caught a {fish?.name}{weight != null && ` — ${weight.toFixed(2)} kg`}!
             </p>
             {record?.personalBest && (
-              <p style={{ margin: '8px 0 0', color: '#f4c430', fontWeight: 700 }}>
+              <p style={{ margin: 0, color: '#f4c430', fontWeight: 700 }}>
                 New personal best!{' '}
                 <span style={{ opacity: 0.7, fontWeight: 400 }}>(previous {record.previousBest?.toFixed(2)} kg)</span>
               </p>
             )}
             {record?.firstCatch && (
-              <p style={{ margin: '8px 0 0', color: '#4cd17a', fontWeight: 700 }}>First {fish?.name}!</p>
+              <p style={{ margin: 0, color: '#4cd17a', fontWeight: 700 }}>First {fish?.name}!</p>
             )}
             <button
               onClick={cast}
@@ -360,9 +366,9 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
           </div>
         )}
         {status === 'lost' && (
-          <div style={{ textAlign: 'center', padding: '30px 0' }}>
+          <div style={centerStyle}>
             <div style={{ fontSize: 48, opacity: 0.4 }}>🎣</div>
-            <p style={{ fontSize: 18, margin: '12px 0 0' }}>Got away…</p>
+            <p style={{ fontSize: 18, margin: 0 }}>Got away…</p>
             <button onClick={cast} style={castAgainStyle}>Cast again</button>
           </div>
         )}
