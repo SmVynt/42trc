@@ -5,6 +5,7 @@ import ground from '../../assets/models/envir/ground_01.glb?url'
 import treeSpawns from './spawns/trees.json'
 import type { PlayerPosition } from './Player'
 import { SLOT_MACHINE_POSITION } from './SlotMachine3D'
+import { PICNIC_TABLE_POSITION } from './utils/picnicTable'
 
 // World area shown on the map (ground model is ~200 x 200)
 const MIN_X = -100
@@ -31,6 +32,7 @@ const WATER_COLOR = '#7dd3fc'
 const TREE_COLOR = '#22c55e'
 const SLOT_COLOR = '#f59e0b'
 const PLAYER_COLOR = '#38bdf8'
+const PICNIC_TABLE_COLOR = '#7a1bb9'
 
 const toMapX = (x: number) => MAP_LEFT + ((x - MIN_X) / (MAX_X - MIN_X)) * MAP_WIDTH
 const toMapY = (z: number) => MAP_TOP + ((MAX_Z - z) / (MAX_Z - MIN_Z)) * MAP_HEIGHT
@@ -183,16 +185,18 @@ const DebugMap = ({ position, onClose }: { position: PlayerPosition; onClose: ()
           {treeSpawns.map((tree, index) => {
             const x = tree.p[0]
             const z = -tree.p[1]
-            return <circle key={index} cx={toMapX(x)} cy={toMapY(z)} r={3.2/zoom} fill={TREE_COLOR} stroke="#052e16" strokeWidth="1" vectorEffect="non-scaling-stroke"/>
+            return <circle key={index} cx={toMapX(x)} cy={toMapY(z)} r={3.2 / zoom} fill={TREE_COLOR} stroke="#052e16" strokeWidth="1" vectorEffect="non-scaling-stroke" />
           })}
-          <rect x={toMapX(SLOT_MACHINE_POSITION[0]) - 5/zoom} y={toMapY(SLOT_MACHINE_POSITION[2]) - 5/zoom} width={10/zoom} height={10/zoom} fill={SLOT_COLOR} stroke="#451a03" vectorEffect="non-scaling-stroke"/>
-          <circle cx={toMapX(position.x)} cy={toMapY(position.z)} r={6/zoom} fill={PLAYER_COLOR} stroke="white" strokeWidth="2" vectorEffect="non-scaling-stroke"/>
+          <rect x={toMapX(SLOT_MACHINE_POSITION[0]) - 5 / zoom} y={toMapY(SLOT_MACHINE_POSITION[2]) - 5 / zoom} width={10 / zoom} height={10 / zoom} fill={SLOT_COLOR} stroke="#451a03" vectorEffect="non-scaling-stroke" />
+          <rect x={toMapX(PICNIC_TABLE_POSITION[0]) - 5 / zoom} y={toMapY(PICNIC_TABLE_POSITION[2]) - 5 / zoom} width={10 / zoom} height={10 / zoom} fill={PICNIC_TABLE_COLOR} stroke="#451a03" vectorEffect="non-scaling-stroke" />
+          <circle cx={toMapX(position.x)} cy={toMapY(position.z)} r={6 / zoom} fill={PLAYER_COLOR} stroke="white" strokeWidth="2" vectorEffect="non-scaling-stroke" />
         </svg>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', color: '#cbd5e1', fontSize: 11, margin: '6px 0 10px' }}>
           <span><i style={{ color: WATER_COLOR }}>■</i> Water</span>
           <span><i style={{ color: TREE_COLOR }}>●</i> Trees ({treeSpawns.length})</span>
           <span><i style={{ color: SLOT_COLOR }}>■</i> Slot machine</span>
+          <span><i style={{ color: PICNIC_TABLE_COLOR }}>■</i> Tic-tac-toe</span>
           <span><i style={{ color: PLAYER_COLOR }}>●</i> You</span>
         </div>
         <div style={{ borderTop: '1px solid #334155', paddingTop: 9, fontSize: 12, color: '#f8fafc' }}>
