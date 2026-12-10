@@ -110,23 +110,31 @@ func CreateRods(db *gorm.DB) error {
 // CreateFish inserts the base fish if they don't exist yet
 func CreateFish(db *gorm.DB) error {
 	fish := []models.Fish{
-		{Name: "Carp", Speed: 0.28, EscapeRate: 0.35, Rarity: 5, MinWeight: 0.5, MaxWeight: 4}, // slow, forgiving
-		{Name: "Bass", Speed: 0.42, EscapeRate: 0.45, Rarity: 3, MinWeight: 0.3, MaxWeight: 3},
-		{Name: "Pike", Speed: 0.62, EscapeRate: 0.60, Rarity: 1, MinWeight: 1.0, MaxWeight: 12}, // fast, punishing
+		{Name: "Carp", Speed: 0.28, EscapeRate: 0.35, Rarity: 10, MinWeight: 0.5, MaxWeight: 4}, // slow, forgiving
+		{Name: "Perch", Speed: 0.35, EscapeRate: 0.40, Rarity: 7, MinWeight: 0.2, MaxWeight: 2},
+		{Name: "Bass", Speed: 0.42, EscapeRate: 0.45, Rarity: 5, MinWeight: 0.3, MaxWeight: 3},
+		{Name: "Pike", Speed: 0.62, EscapeRate: 0.60, Rarity: 2, MinWeight: 1.0, MaxWeight: 12}, // fast, punishing
+		{Name: "Koi", Speed: 0.55, EscapeRate: 0.55, Rarity: 1, MinWeight: 1.0, MaxWeight: 8},   // rarest, valuable
 	}
 	for i := range fish {
-		if err := db.Where("name = ?", fish[i].Name).FirstOrCreate(&fish[i]).Error; err != nil {
+		if err := db.Where("name = ?", fish[i].Name).
+			Assign(fish[i]).
+			FirstOrCreate(&fish[i]).Error; err != nil {
 			return err
 		}
 	}
 
 	items := []models.Item{
 		{ID: fishItemID("Carp"), Name: "Carp", Category: "fish", IsSellable: true, Price: 5},
+		{ID: fishItemID("Perch"), Name: "Perch", Category: "fish", IsSellable: true, Price: 7},
 		{ID: fishItemID("Bass"), Name: "Bass", Category: "fish", IsSellable: true, Price: 10},
 		{ID: fishItemID("Pike"), Name: "Pike", Category: "fish", IsSellable: true, Price: 25},
+		{ID: fishItemID("Koi"), Name: "Koi", Category: "fish", IsSellable: true, Price: 40},
 	}
 	for i := range items {
-		if err := db.Where("id = ?", items[i].ID).FirstOrCreate(&items[i]).Error; err != nil {
+		if err := db.Where("id = ?", items[i].ID).
+			Assign(items[i]).
+			FirstOrCreate(&items[i]).Error; err != nil {
 			return err
 		}
 	}
@@ -349,5 +357,38 @@ func GetLeaderboard(db *gorm.DB) gin.HandlerFunc {
 		default:
 			c.JSON(http.StatusBadRequest, gin.H{"message": "type must be count or biggest."})
 		}
+	}
+}
+
+// GetJournal returns every fish species, most common first, with the
+// current user's catch count and biggest catch (0 if never caught)
+func GetJournal(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		user, ok := currentUserFromRequest(db, c)
+		if !ok {
+			return
+		}
+
+		var rows []struct {
+			ID        uint    `json:"id"`
+			Name      string  `json:"name"`
+			Rarity    int     `json:"rarity"`
+			MinWeight float64 `json:"minWeight"`
+			MaxWeight float64 `json:"maxWeight"`
+			Caught    int     `json:"caught"`
+			Biggest   float64 `json:"biggest"`
+		}
+		if err := db.Raw(`
+			SELECT f.id, f.name, f.rarity, f.min_weight, f.max_weight,
+				COUNT(fc.fish_id) AS caught,
+				COALESCE(MAX(fc.weight), 0) AS biggest
+			FROM fish f
+			LEFT JOIN fish_catches fc ON fc.fish_id = f.id AND fc.user_id = ?
+			GROUP BY f.id
+			ORDER BY f.rarity DESC, f.name`, user.ID).Scan(&rows).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "Failed to load journal."})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"journal": rows})
 	}
 }
