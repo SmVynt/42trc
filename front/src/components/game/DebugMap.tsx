@@ -189,7 +189,17 @@ const DebugMap = ({ position, onClose }: { position: PlayerPosition; onClose: ()
           })}
           <rect x={toMapX(SLOT_MACHINE_POSITION[0]) - 5 / zoom} y={toMapY(SLOT_MACHINE_POSITION[2]) - 5 / zoom} width={10 / zoom} height={10 / zoom} fill={SLOT_COLOR} stroke="#451a03" vectorEffect="non-scaling-stroke" />
           <rect x={toMapX(PICNIC_TABLE_POSITION[0]) - 5 / zoom} y={toMapY(PICNIC_TABLE_POSITION[2]) - 5 / zoom} width={10 / zoom} height={10 / zoom} fill={PICNIC_TABLE_COLOR} stroke="#451a03" vectorEffect="non-scaling-stroke" />
-          <circle cx={toMapX(position.x)} cy={toMapY(position.z)} r={6 / zoom} fill={PLAYER_COLOR} stroke="white" strokeWidth="2" vectorEffect="non-scaling-stroke" />
+          {/* Player: arrow pointing where the character faces */}
+          <g transform={`translate(${toMapX(position.x)} ${toMapY(position.z)}) rotate(${((position.rotY ?? 0) * 180) / Math.PI}) scale(${1 / zoom})`}>
+            <polygon
+              points="0,-10 7,8 0,4 -7,8"
+              fill={PLAYER_COLOR}
+              stroke="white"
+              strokeWidth="2"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          </g>
         </svg>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', color: '#cbd5e1', fontSize: 11, margin: '6px 0 10px' }}>
@@ -197,7 +207,7 @@ const DebugMap = ({ position, onClose }: { position: PlayerPosition; onClose: ()
           <span><i style={{ color: TREE_COLOR }}>●</i> Trees ({treeSpawns.length})</span>
           <span><i style={{ color: SLOT_COLOR }}>■</i> Slot machine</span>
           <span><i style={{ color: PICNIC_TABLE_COLOR }}>■</i> Tic-tac-toe</span>
-          <span><i style={{ color: PLAYER_COLOR }}>●</i> You</span>
+          <span><i style={{ color: PLAYER_COLOR }}>▲</i> You</span>
         </div>
         <div style={{ borderTop: '1px solid #334155', paddingTop: 9, fontSize: 12, color: '#f8fafc' }}>
           Player: X {position.x.toFixed(2)} · Y {position.y.toFixed(2)} · Z {position.z.toFixed(2)}
