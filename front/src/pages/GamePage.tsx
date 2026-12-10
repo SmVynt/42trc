@@ -10,12 +10,15 @@ import { useAuth } from '../hooks/useAuth'
 import DebugMap from '../components/game/DebugMap'
 import type { PlayerPosition } from '../components/game/Player'
 import { GameConfig } from '../components/game/utils/gameConfig'
+import FishingOverlay from '../components/game/fishing/FishingOverlay'
+import LeaderboardOverlay from '../components/game/LeaderboardOverlay'
 
 const GamePage = () => {
   const { user, loading } = useAuth()
-  const [activeOverlay, setActiveOverlay] = useState<'store' | 'inventory' | 'slot' | 'ticTacToe' | null>(null)
+  const [activeOverlay, setActiveOverlay] = useState<'store' | 'inventory' | 'slot' | 'ticTacToe' | 'fishing' | 'leaderboard' | null>(null)
   const closeTicTacToe = useCallback(() => setActiveOverlay(null), [])
   const [isSlotNearby, setIsSlotNearby] = useState(false)
+  const [isFishingSpotNearby, setIsFishingSpotNearby] = useState(false)
   const [isPicnicTableNearby, setIsPicnicTableNearby] = useState(false)
   const picnicTableNearby = useRef(false)
   const handlePicnicTableNearby = useCallback((nearby: boolean) => {
@@ -53,6 +56,16 @@ const GamePage = () => {
         event.preventDefault()
         setActiveOverlay('ticTacToe')
       }
+      
+      if (event.code === 'KeyF' && !event.repeat) {
+        if (activeOverlay === 'fishing') { setActiveOverlay(null); return } // close anywhere
+        if (!activeOverlay && isFishingSpotNearby) { event.preventDefault(); setActiveOverlay('fishing') }
+      }
+
+      if (event.code === 'KeyL' && !event.repeat) {
+        if (activeOverlay === 'leaderboard') { setActiveOverlay(null); return }
+        if (!activeOverlay) { event.preventDefault(); setActiveOverlay('leaderboard') }
+      }
 
       if (event.code === 'Escape' && activeOverlay !== 'ticTacToe') {
         setActiveOverlay(null)
@@ -62,7 +75,7 @@ const GamePage = () => {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [activeOverlay, isSlotNearby])
+  }, [activeOverlay, isSlotNearby, isFishingSpotNearby])
 
   useEffect(() => {
     document.body.style.overflow = activeOverlay ? 'hidden' : ''
@@ -84,7 +97,7 @@ const GamePage = () => {
     <PlayersProvider>
       <main>
         <section style={{ position: 'relative', width: '100%', height: '100vh', display: 'grid', placeItems: 'center' }}>
-          <Game isOverlayOpen={activeOverlay !== null} onSlotNearby={setIsSlotNearby} onPicnicTableNearby={handlePicnicTableNearby} onPositionChange={setPlayerPosition} />
+          <Game isOverlayOpen={activeOverlay !== null} onSlotNearby={setIsSlotNearby} onPicnicTableNearby={handlePicnicTableNearby} onFishingSpotNearby={setIsFishingSpotNearby} onPositionChange={setPlayerPosition} />
           {!activeOverlay && (
             <div
               style={{
@@ -114,6 +127,24 @@ const GamePage = () => {
           {activeOverlay === 'inventory' && <InventoryOverlay onClose={() => setActiveOverlay(null)} />}
           {activeOverlay === 'slot' && <SlotMachineOverlay onClose={() => setActiveOverlay(null)} />}
           {activeOverlay === 'ticTacToe' && <TicTacToeOverlay onClose={closeTicTacToe} />}
+          {activeOverlay === 'fishing' && <FishingOverlay equippedRodId={user.equippedRodId ?? null} onClose={() => setActiveOverlay(null)} />}
+          {activeOverlay === 'leaderboard' && <LeaderboardOverlay onClose={() => setActiveOverlay(null)} />}
+          {isFishingSpotNearby && !activeOverlay && (
+            <button
+              onClick={() => setActiveOverlay('fishing')}
+              style={{
+                position: 'fixed', bottom: 24, left: '50%', transform: 'translateX(-50%)',
+                zIndex: 900, padding: '10px 18px', borderRadius: 8, border: 'none',
+                background: '#2b7fb8', color: 'white', fontSize: 15, cursor: 'pointer',
+              }}
+            >
+              Fish
+              <kbd style={{
+                marginLeft: 8, padding: '1px 6px', borderRadius: 4,
+                background: 'rgba(255,255,255,0.2)', fontFamily: 'inherit', fontSize: 13,
+              }}>F</kbd>
+            </button>
+          )}
         </section>
       </main>
     </PlayersProvider>
