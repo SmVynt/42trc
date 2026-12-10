@@ -35,7 +35,7 @@ const PLAYER_COLOR = '#38bdf8'
 const PICNIC_TABLE_COLOR = '#7a1bb9'
 
 const toMapX = (x: number) => MAP_LEFT + ((x - MIN_X) / (MAX_X - MIN_X)) * MAP_WIDTH
-const toMapY = (z: number) => MAP_TOP + ((MAX_Z - z) / (MAX_Z - MIN_Z)) * MAP_HEIGHT
+const toMapY = (z: number) => MAP_TOP + ((z - MIN_Z) / (MAX_Z - MIN_Z)) * MAP_HEIGHT
 
 const buttonStyle = { border: 0, borderRadius: 6, padding: '6px 10px', background: '#334155', color: 'white', cursor: 'pointer' }
 // Land triangles of the ground mesh seen from above: [x1, z1, x2, z2, x3, z3]; everything else is water
@@ -190,8 +190,7 @@ const DebugMap = ({ position, onClose }: { position: PlayerPosition; onClose: ()
           <rect x={toMapX(SLOT_MACHINE_POSITION[0]) - 5 / zoom} y={toMapY(SLOT_MACHINE_POSITION[2]) - 5 / zoom} width={10 / zoom} height={10 / zoom} fill={SLOT_COLOR} stroke="#451a03" vectorEffect="non-scaling-stroke" />
           <rect x={toMapX(PICNIC_TABLE_POSITION[0]) - 5 / zoom} y={toMapY(PICNIC_TABLE_POSITION[2]) - 5 / zoom} width={10 / zoom} height={10 / zoom} fill={PICNIC_TABLE_COLOR} stroke="#451a03" vectorEffect="non-scaling-stroke" />
           {/* Player: arrow pointing where the character faces */}
-          <g transform={`translate(${toMapX(position.x)} ${toMapY(position.z)}) rotate(${((position.rotY ?? 0) * 180) / Math.PI}) scale(${1 / zoom})`}>
-            <polygon
+          <g transform={`translate(${toMapX(position.x)} ${toMapY(position.z)}) rotate(${180 - ((position.rotY ?? 0) * 180) / Math.PI}) scale(${1 / zoom})`}>            <polygon
               points="0,-10 7,8 0,4 -7,8"
               fill={PLAYER_COLOR}
               stroke="white"
