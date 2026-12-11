@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import { gameSocket } from '../../services/gameSocket'
 import type { GameMessage } from './utils/gameCodec'
 import { ticTacToeColors } from './utils/picnicTable'
@@ -39,7 +39,7 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
   const dialog = useRef<HTMLDialogElement>(null)
   const confirmation = useRef<HTMLDialogElement>(null)
   const keepPlaying = useRef<HTMLButtonElement>(null)
-  const returnAfterQueue = useRef(false)
+  const cancelSearchIntent = useRef<'stay' | 'hub' | null>(null)
   const [leaving, setLeaving] = useState(false)
   const [searching, setSearching] = useState(false)
   const [match, setMatch] = useState<TicTacToeMatch | null>(resumedMatch)
@@ -65,13 +65,13 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
           setSearching(true)
           break
         case 'tictactoe:idle':
-          if (returnAfterQueue.current) onClose()
-          returnAfterQueue.current = false
+          if (cancelSearchIntent.current === 'hub') onClose()
+          cancelSearchIntent.current = null
           setSearching(false)
           break
         case 'tictactoe:matched':
         case 'tictactoe:state':
-          returnAfterQueue.current = false
+          cancelSearchIntent.current = null
           setMatch(payload as TicTacToeMatch)
           setSearching(false)
           setError('')
@@ -80,7 +80,7 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
           onClose()
           break
         case 'tictactoe:error':
-          returnAfterQueue.current = false
+          cancelSearchIntent.current = null
           setLeaving(false)
           setSearching(false)
           setError(String(payload))
@@ -110,20 +110,39 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
     return () => window.clearTimeout(timer)
   }, [winner, onClose])
 
+  const cancelSearch = (intent: 'stay' | 'hub') => {
+    if (cancelSearchIntent.current) return
+    cancelSearchIntent.current = intent
+    gameSocket.sendAction('tictactoe:leaveQueue')
+  }
+
   const close = () => {
     if (match && !winner) {
-      if (!leaving) {
+      if (!leaving && !confirmation.current?.open) {
         confirmation.current?.showModal()
         keepPlaying.current?.focus()
       }
       return
     }
     if (searching) {
-      returnAfterQueue.current = true
-      gameSocket.sendAction('tictactoe:leaveQueue')
+      cancelSearch('hub')
       return
     }
     onClose()
+  }
+
+  const escapeBoard = () => {
+    if (searching) {
+      cancelSearch('stay')
+    } else if (match && !winner) {
+      close()
+    }
+  }
+
+  const handleEscape = (event: KeyboardEvent<HTMLDialogElement>, onEscape: () => void) => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    if (!event.repeat) onEscape()
   }
 
   let status = searching ? 'Looking for an opponent…' : 'Find an opponent to start a match.'
@@ -144,9 +163,10 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
         className="tic-tac-toe"
         style={boardPalette}
         aria-labelledby="tic-tac-toe-title"
+        onKeyDown={(event) => handleEscape(event, escapeBoard)}
         onCancel={(event) => {
           event.preventDefault()
-          close()
+          escapeBoard()
         }}
       >
         <header>
@@ -200,7 +220,7 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
             </button>
           )}
           {!match && searching && (
-            <button type="button" onClick={() => gameSocket.sendAction('tictactoe:leaveQueue')}>
+            <button type="button" onClick={() => cancelSearch('stay')}>
               Cancel search
             </button>
           )}
@@ -209,7 +229,17 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
           </button>
         </footer>
       </dialog>
-      <dialog ref={confirmation} className="tic-tac-toe tic-tac-toe-confirmation" style={boardPalette} aria-labelledby="tic-tac-toe-leave-title">
+      <dialog
+        ref={confirmation}
+        className="tic-tac-toe tic-tac-toe-confirmation"
+        style={boardPalette}
+        aria-labelledby="tic-tac-toe-leave-title"
+        onKeyDown={(event) => handleEscape(event, () => confirmation.current?.close())}
+        onCancel={(event) => {
+          event.preventDefault()
+          confirmation.current?.close()
+        }}
+      >
         <h2 id="tic-tac-toe-leave-title">Are you sure?</h2>
         <p>Leaving counts as a loss.</p>
         <footer>
