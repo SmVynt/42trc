@@ -152,7 +152,8 @@ func (rm *RoomManager) GetRoomPlayers(roomID int) []*models.Player {
 
 	players := make([]*models.Player, 0, len(room.Players))
 	for _, player := range room.Players {
-		players = append(players, player)
+		snapshot := *player
+		players = append(players, &snapshot)
 	}
 	return players
 }

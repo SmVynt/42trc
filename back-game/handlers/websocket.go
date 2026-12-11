@@ -84,6 +84,10 @@ func (h *Hub) Run() {
 				h.pauseTicTacToeMatch(client.playerID)
 				h.matchmaking.LeaveQueue(client.playerID)
 				h.roomManager.RemovePlayer(client.playerID)
+				h.broadcastToRoomLocked(client.roomID, map[string]interface{}{
+					"event":    "player:left",
+					"playerId": client.playerID,
+				}, client)
 			}
 
 			h.mu.Lock()
@@ -94,13 +98,6 @@ func (h *Hub) Run() {
 			h.mu.Unlock()
 
 			h.playerConnMu.Unlock()
-
-			if current && client.roomID > 0 {
-				h.BroadcastToRoom(client.roomID, map[string]interface{}{
-					"event":    "player:left",
-					"playerId": client.playerID,
-				}, client)
-			}
 
 			log.Printf("❌ Client unregistered: %s", client.playerID)
 
@@ -271,10 +268,6 @@ func (c *Client) handlePlayerJoin(msg map[string]interface{}) {
 	c.username = username
 	c.roomID = roomID
 
-	c.hub.playerConnMu.Lock()
-	c.hub.resumeTicTacToeMatch(c)
-	c.hub.playerConnMu.Unlock()
-
 	player := &models.Player{
 		ID:       playerID,
 		Username: username,
@@ -285,10 +278,13 @@ func (c *Client) handlePlayerJoin(msg map[string]interface{}) {
 		JoinedAt: time.Now(),
 	}
 
+	c.hub.playerConnMu.Lock()
+	defer c.hub.playerConnMu.Unlock()
 	c.hub.roomManager.AddPlayerToRoom(roomID, roomID, player)
+	c.hub.resumeTicTacToeMatch(c)
 	playersInRoom := c.hub.roomManager.GetRoomPlayers(roomID)
 
-	c.hub.BroadcastToRoom(roomID, map[string]interface{}{
+	c.hub.broadcastToRoomLocked(roomID, map[string]interface{}{
 		"event":         "player:joined",
 		"playerId":      playerID,
 		"username":      username,
@@ -439,6 +435,8 @@ func (c *Client) sendMatchmakingUpdate(action string, payload interface{}) {
 
 func (c *Client) handleGetRoomState(msg map[string]interface{}) {
 	roomID := asInt(msg["roomId"])
+	c.hub.playerConnMu.RLock()
+	defer c.hub.playerConnMu.RUnlock()
 	players := c.hub.roomManager.GetRoomPlayers(roomID)
 
 	c.send <- map[string]interface{}{
@@ -465,12 +463,14 @@ func (c *Client) handleChat(msg map[string]interface{}) {
 }
 
 func (h *Hub) BroadcastToRoom(roomID int, message interface{}, excludeClient *Client) {
-	players := h.roomManager.GetRoomPlayers(roomID)
-
 	h.playerConnMu.RLock()
 	defer h.playerConnMu.RUnlock()
+	h.broadcastToRoomLocked(roomID, message, excludeClient)
+}
 
-	for _, player := range players {
+// The caller holds playerConnMu while selecting and notifying room members.
+func (h *Hub) broadcastToRoomLocked(roomID int, message interface{}, excludeClient *Client) {
+	for _, player := range h.roomManager.GetRoomPlayers(roomID) {
 		if client, ok := h.playerConns[player.ID]; ok {
 			if excludeClient != nil && client == excludeClient {
 				continue

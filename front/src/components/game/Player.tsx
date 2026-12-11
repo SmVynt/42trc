@@ -265,29 +265,6 @@ const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onP
   const joinedRef = useRef(false)
   const { addPlayer, updatePlayerPosition, setPlayersInRoom, removePlayer } = usePlayers()
 
-  // Initialize socket connection
-  useEffect(() => {
-    const initSocket = async () => {
-      try {
-        await gameSocket.connect()
-        // Join room 1 with username (only once, prevent StrictMode double-call)
-        if (!joinedRef.current) {
-          joinedRef.current = true
-          const username = user?.intra || user?.username || `player_${gameSocket.playerId?.slice(0, 8)}`
-          await gameSocket.joinRoom(1, username, user?.id)
-        }
-      } catch (error) {
-        console.error('Failed to connect to game server:', error)
-      }
-    }
-
-    initSocket()
-
-    return () => {
-      // Don't disconnect on unmount, keep connection alive
-    }
-  }, [])
-
   // Room membership comes from the server. Players can stop sending movement
   // while an overlay is open and still remain in the room.
   useEffect(() => {
@@ -326,21 +303,46 @@ const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onP
     }
   }, [addPlayer, removePlayer, setPlayersInRoom, updatePlayerPosition])
 
+  // Initialize socket connection
+  useEffect(() => {
+    const initSocket = async () => {
+      try {
+        await gameSocket.connect()
+        // Join room 1 with username (only once, prevent StrictMode double-call)
+        if (!joinedRef.current) {
+          joinedRef.current = true
+          const username = user?.intra || user?.username || `player_${gameSocket.playerId?.slice(0, 8)}`
+          await gameSocket.joinRoom(1, username, user?.id)
+          gameSocket.getRoomState()
+        }
+      } catch (error) {
+        console.error('Failed to connect to game server:', error)
+      }
+    }
+
+    initSocket()
+
+    return () => {
+      // Don't disconnect on unmount, keep connection alive
+    }
+  }, [])
+
   // Game loop - send updates to server
   useFrame((state, delta) => {
-    if (!isPaused && controlsRef.current) {
-      controlsRef.current.update(delta, keysPressed.current)
+    if (controlsRef.current) {
+      if (!isPaused) controlsRef.current.update(delta, keysPressed.current)
 
-      // Send movement/heartbeat 20 times per second (every 50ms)
+      // Keep broadcasting the player's position while an overlay pauses movement.
       const now = Date.now()
-      if (now - lastMovementSendTime.current >= movementUpdateInterval) {
+      const updateInterval = isPaused ? 1000 : movementUpdateInterval
+      if (now - lastMovementSendTime.current >= updateInterval) {
         lastMovementSendTime.current = now
 
         const pos = controlsRef.current.getPosition()
         gameSocket.sendMovement(
           { x: pos.x, y: pos.y, z: pos.z },
           { y: controlsRef.current.currentRotationY },
-          controlsRef.current.getState()
+          isPaused ? 'idle' : controlsRef.current.getState()
         )
       }
     }
