@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fishingActive } from './FishingState'
 import { http } from '../../../api/http'
 import { tokenService } from '../../../storage/token.service'
+import { fishIconUrl } from '../utils/fishIcons'
 
 interface FishingOverlayProps {
   equippedRodId: number | null
@@ -343,7 +344,9 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
 
         {status === 'caught' && (
           <div style={centerStyle}>
-            <div style={{ fontSize: 48 }}>🐟</div>
+            {fish && fishIconUrl(fish.name) && (
+              <img src={fishIconUrl(fish.name)} alt={fish.name} style={{ width: 160, height: 160, objectFit: 'contain' }} />
+            )}
             <p style={{ fontSize: 18, margin: 0 }}>
               Caught a {fish?.name}{weight != null && ` — ${weight.toFixed(2)} kg`}!
             </p>

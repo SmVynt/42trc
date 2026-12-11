@@ -1,15 +1,10 @@
 import { useEffect, useState } from 'react'
 import { http } from '../../api/http'
 import { tokenService } from '../../storage/token.service'
+import { fishIconUrl } from './utils/fishIcons'
 
 // All fish icons in the folder: "carp" -> image URL
 const iconModules = import.meta.glob('../../assets/icons/fish/*.png', { eager: true, import: 'default' }) as Record<string, string>
-const iconByName: Record<string, string> = Object.fromEntries(
-  Object.entries(iconModules).map(([path, url]) => [
-    path.split('/').pop()!.replace('.png', '').replace('fish_', ''),
-    url,
-  ]),
-)
 
 interface JournalEntry {
   id: number
@@ -51,7 +46,7 @@ const JournalOverlay = ({ onClose }: JournalOverlayProps) => {
   const totalRarity = entries.reduce((sum, f) => sum + f.rarity, 0)
   const chanceOf = (f: JournalEntry) => (totalRarity ? (f.rarity / totalRarity) * 100 : 0)
   const isKnown = (f: JournalEntry) => f.caught > 0
-  const iconOf = (f: JournalEntry) => iconByName[f.name.toLowerCase()]
+  const iconOf = (f: JournalEntry) => fishIconUrl(f.name)
   const selected = entries.find((f) => f.id === selectedId) ?? null
 
   const iconStyle = (f: JournalEntry): React.CSSProperties => ({
