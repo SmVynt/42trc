@@ -38,6 +38,7 @@ export type TicTacToeMatch = {
 export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: () => void; resumedMatch: TicTacToeMatch | null }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const confirmation = useRef<HTMLDialogElement>(null)
+  const keepPlaying = useRef<HTMLButtonElement>(null)
   const returnAfterQueue = useRef(false)
   const [leaving, setLeaving] = useState(false)
   const [searching, setSearching] = useState(false)
@@ -111,7 +112,10 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
 
   const close = () => {
     if (match && !winner) {
-      if (!leaving) confirmation.current?.showModal()
+      if (!leaving) {
+        confirmation.current?.showModal()
+        keepPlaying.current?.focus()
+      }
       return
     }
     if (searching) {
@@ -205,11 +209,10 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
           </button>
         </footer>
       </dialog>
-      <dialog ref={confirmation} className="tic-tac-toe" style={boardPalette} aria-labelledby="tic-tac-toe-leave-title">
+      <dialog ref={confirmation} className="tic-tac-toe tic-tac-toe-confirmation" style={boardPalette} aria-labelledby="tic-tac-toe-leave-title">
         <h2 id="tic-tac-toe-leave-title">Are you sure?</h2>
         <p>Leaving counts as a loss.</p>
         <footer>
-          <button type="button" onClick={() => confirmation.current?.close()}>No</button>
           <button type="button" onClick={() => {
             confirmation.current?.close()
             if (!match || winner) return
@@ -217,6 +220,7 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
             setLeaving(true)
             gameSocket.sendAction('tictactoe:leaveMatch', { matchId: match.id })
           }}>Yes</button>
+          <button ref={keepPlaying} type="button" onClick={() => confirmation.current?.close()}>No</button>
         </footer>
       </dialog>
     </>
