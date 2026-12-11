@@ -19,6 +19,7 @@ const GamePage = () => {
   const [activeOverlay, setActiveOverlay] = useState<'store' | 'inventory' | 'slot' | 'ticTacToe' | null>(null)
   const [resumedMatch, setResumedMatch] = useState<TicTacToeMatch | null>(null)
   const closeTicTacToe = useCallback(() => {
+    gameSocket.getRoomState()
     setResumedMatch(null)
     setActiveOverlay(null)
   }, [])

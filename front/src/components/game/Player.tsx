@@ -7,8 +7,9 @@ import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.j
 import { RigidBody, CapsuleCollider, useRapier, RapierRigidBody, RapierCollider } from '@react-three/rapier'
 import { CharacterControls } from './utils/characterControls'
 import { attachAccessoriesToBone, cloneAccessories, getPlayerAppearanceFromIDs, HEAD_BONE_NAME } from './utils/playerAppearance'
+import type { GameMessage } from './utils/gameCodec'
 import { gameSocket } from '../../services/gameSocket'
-import { usePlayers } from '../../context/players.context'
+import { usePlayers, type OtherPlayer } from '../../context/players.context'
 import bodyModelUrl from '../../assets/models/hero/blob_anim.glb?url'
 import { GameConfig } from './utils/gameConfig'
 import { convertToUnlit } from './utils/unlitMaterial'
@@ -262,7 +263,7 @@ const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onP
   }, [gl, isPaused])
 
   const joinedRef = useRef(false)
-  const { addPlayer, updatePlayerPosition, setPlayersInRoom, removePlayer, cleanupInactivePlayers } = usePlayers()
+  const { addPlayer, updatePlayerPosition, setPlayersInRoom, removePlayer } = usePlayers()
 
   // Initialize socket connection
   useEffect(() => {
@@ -287,55 +288,43 @@ const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onP
     }
   }, [])
 
-  // Listen for other players
+  // Room membership comes from the server. Players can stop sending movement
+  // while an overlay is open and still remain in the room.
   useEffect(() => {
-    // When room players list is received
-    gameSocket.on('room:players', (data) => {
-      console.log('Room players:', data)
-      // Extract players array from message
-      const playersArray = Array.isArray(data) ? data : data.players || []
-      // Filter out self and add others
-      const otherPlayers = playersArray.filter((p: any) => p.id !== gameSocket.playerId)
-      setPlayersInRoom(otherPlayers)
-    })
+    const syncPlayers = (data: GameMessage) => {
+      const players: OtherPlayer[] = data.players ?? []
+      setPlayersInRoom(players.filter((player) => player.id !== gameSocket.playerId))
+    }
 
-    // When a new player joins
-    gameSocket.on('player:joined', (data) => {
-      console.log('Player joined:', data.playerId, data.username)
-      if (data.playerId !== gameSocket.playerId) {
-        addPlayer({
-          id: data.playerId,
-          username: data.username,
-          position: { x: 0, y: 0, z: 0 },
-          rotation: { y: 0 },
-          state: 'idle',
-          lastUpdateTime: Date.now()
-        })
-      }
-    })
+    const playerJoined = (data: GameMessage) => {
+      if (data.playerId === gameSocket.playerId) return
+      const players: OtherPlayer[] = data.playersInRoom ?? []
+      const player = players.find(({ id }) => id === data.playerId)
+      if (player) addPlayer(player)
+    }
 
-    // When a player moves
-    gameSocket.on('player:moved', (data) => {
+    const playerMoved = (data: GameMessage) => {
       if (data.playerId !== gameSocket.playerId) {
         updatePlayerPosition(data.playerId, data.position, data.rotation, data.state)
       }
-    })
+    }
 
-    // When a player leaves
-    gameSocket.on('player:left', (data) => {
-      console.log('Player left:', data.playerId)
-      removePlayer(data.playerId)
-    })
-  }, [])
+    const playerLeft = (data: GameMessage) => removePlayer(data.playerId)
 
-  // Cleanup inactive players every second (timeout: 3 seconds)
-  useEffect(() => {
-    const cleanupInterval = setInterval(() => {
-      cleanupInactivePlayers(3000)
-    }, 1000)
+    gameSocket.on('room:players', syncPlayers)
+    gameSocket.on('room:state', syncPlayers)
+    gameSocket.on('player:joined', playerJoined)
+    gameSocket.on('player:moved', playerMoved)
+    gameSocket.on('player:left', playerLeft)
 
-    return () => clearInterval(cleanupInterval)
-  }, [cleanupInactivePlayers])
+    return () => {
+      gameSocket.off('room:players', syncPlayers)
+      gameSocket.off('room:state', syncPlayers)
+      gameSocket.off('player:joined', playerJoined)
+      gameSocket.off('player:moved', playerMoved)
+      gameSocket.off('player:left', playerLeft)
+    }
+  }, [addPlayer, removePlayer, setPlayersInRoom, updatePlayerPosition])
 
   // Game loop - send updates to server
   useFrame((state, delta) => {
