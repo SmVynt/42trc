@@ -21,7 +21,9 @@ const boardPalette = {
   '--mark-o': ticTacToeColors.O,
 } as CSSProperties
 
-type Match = {
+export type TicTacToeMatch = {
+  xReconnectDeadline?: number
+  oReconnectDeadline?: number
   id: string
   xPlayerId: string
   oPlayerId: string
@@ -31,13 +33,15 @@ type Match = {
   result?: Mark | 'draw'
 }
 
-export default function TicTacToeOverlay({ onClose }: { onClose: () => void }) {
+export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: () => void; resumedMatch: TicTacToeMatch | null }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [searching, setSearching] = useState(false)
-  const [match, setMatch] = useState<Match | null>(null)
+  const [match, setMatch] = useState<TicTacToeMatch | null>(resumedMatch)
   const [error, setError] = useState('')
   const mark = match?.xPlayerId === gameSocket.playerId ? 'X' : 'O'
-  const canMove = Boolean(match && !match.result && match.turn === mark)
+  const [now, setNow] = useState(Date.now)
+  const deadline = match?.result ? undefined : match?.xReconnectDeadline ?? match?.oReconnectDeadline
+  const canMove = Boolean(match && !match.result && !deadline && match.turn === mark)
   const board = match?.board ?? emptyBoard
   const winner = match?.result
   const winningLine = winner === 'X' || winner === 'O'
@@ -59,7 +63,7 @@ export default function TicTacToeOverlay({ onClose }: { onClose: () => void }) {
           break
         case 'tictactoe:matched':
         case 'tictactoe:state':
-          setMatch(payload as Match)
+          setMatch(payload as TicTacToeMatch)
           setSearching(false)
           setError('')
           break
@@ -75,6 +79,17 @@ export default function TicTacToeOverlay({ onClose }: { onClose: () => void }) {
   }, [])
 
   useEffect(() => {
+    if (resumedMatch) setMatch(resumedMatch)
+  }, [resumedMatch])
+
+  useEffect(() => {
+    if (!deadline) return
+    setNow(Date.now())
+    const timer = window.setInterval(() => setNow(Date.now()), 250)
+    return () => window.clearInterval(timer)
+  }, [deadline])
+
+  useEffect(() => {
     if (!winner) return
     const timer = window.setTimeout(onClose, 5000)
     return () => window.clearTimeout(timer)
@@ -88,6 +103,9 @@ export default function TicTacToeOverlay({ onClose }: { onClose: () => void }) {
   let status = searching ? 'Looking for an opponent…' : 'Find an opponent to start a match.'
   if (match?.result) {
     status = match.result === 'draw' ? 'Draw' : match.result === mark ? 'You won!' : 'Your opponent won'
+  } else if (deadline) {
+    const seconds = Math.min(15, Math.max(0, Math.ceil((deadline - now) / 1000)))
+    status = `Waiting for reconnection… ${seconds}s`
   } else if (match) {
     status = canMove ? 'Your turn' : 'Opponent’s turn'
   }

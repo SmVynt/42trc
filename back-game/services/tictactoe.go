@@ -6,15 +6,17 @@ import (
 )
 
 type TicTacToeMatch struct {
-	ID        string    `json:"id"`
-	XPlayerID string    `json:"xPlayerId"`
-	OPlayerID string    `json:"oPlayerId"`
-	XUserID   int64     `json:"-"`
-	OUserID   int64     `json:"-"`
-	Board     [9]string `json:"board"`
-	Turn      string    `json:"turn"`
-	Version   int       `json:"version"`
-	Result    string    `json:"result,omitempty"`
+	XReconnectDeadline int64     `json:"xReconnectDeadline,omitempty"`
+	OReconnectDeadline int64     `json:"oReconnectDeadline,omitempty"`
+	ID                 string    `json:"id"`
+	XPlayerID          string    `json:"xPlayerId"`
+	OPlayerID          string    `json:"oPlayerId"`
+	XUserID            int64     `json:"-"`
+	OUserID            int64     `json:"-"`
+	Board              [9]string `json:"board"`
+	Turn               string    `json:"turn"`
+	Version            int       `json:"version"`
+	Result             string    `json:"result,omitempty"`
 }
 
 var winningLines = [8][3]int{

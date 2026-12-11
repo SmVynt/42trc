@@ -4,17 +4,34 @@ import Game from '../components/game/Game'
 import InventoryOverlay from '../components/game/InventoryOverlay'
 import StoreOverlay from '../components/game/StoreOverlay'
 import SlotMachineOverlay from '../components/game/SlotMachineOverlay'
-import TicTacToeOverlay from '../components/game/TicTacToeOverlay'
+import TicTacToeOverlay, { type TicTacToeMatch } from '../components/game/TicTacToeOverlay'
 import { PlayersProvider } from '../context/players.context'
 import { useAuth } from '../hooks/useAuth'
 import DebugMap from '../components/game/DebugMap'
 import type { PlayerPosition } from '../components/game/Player'
 import { GameConfig } from '../components/game/utils/gameConfig'
 
+import { gameSocket } from '../services/gameSocket'
+import type { GameMessage } from '../components/game/utils/gameCodec'
+
 const GamePage = () => {
   const { user, loading } = useAuth()
   const [activeOverlay, setActiveOverlay] = useState<'store' | 'inventory' | 'slot' | 'ticTacToe' | null>(null)
-  const closeTicTacToe = useCallback(() => setActiveOverlay(null), [])
+  const [resumedMatch, setResumedMatch] = useState<TicTacToeMatch | null>(null)
+  const closeTicTacToe = useCallback(() => {
+    setResumedMatch(null)
+    setActiveOverlay(null)
+  }, [])
+
+  useEffect(() => {
+    const resumeMatch = ({ action, payload }: GameMessage) => {
+      if (action !== 'tictactoe:resume') return
+      setResumedMatch(payload as TicTacToeMatch)
+      setActiveOverlay('ticTacToe')
+    }
+    gameSocket.on('player:action', resumeMatch)
+    return () => gameSocket.off('player:action', resumeMatch)
+  }, [])
   const [isSlotNearby, setIsSlotNearby] = useState(false)
   const [isPicnicTableNearby, setIsPicnicTableNearby] = useState(false)
   const picnicTableNearby = useRef(false)
@@ -113,7 +130,7 @@ const GamePage = () => {
           {activeOverlay === 'store' && <StoreOverlay onClose={() => setActiveOverlay(null)} />}
           {activeOverlay === 'inventory' && <InventoryOverlay onClose={() => setActiveOverlay(null)} />}
           {activeOverlay === 'slot' && <SlotMachineOverlay onClose={() => setActiveOverlay(null)} />}
-          {activeOverlay === 'ticTacToe' && <TicTacToeOverlay onClose={closeTicTacToe} />}
+          {activeOverlay === 'ticTacToe' && <TicTacToeOverlay onClose={closeTicTacToe} resumedMatch={resumedMatch} />}
         </section>
       </main>
     </PlayersProvider>

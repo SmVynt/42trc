@@ -33,12 +33,13 @@ type Hub struct {
 	roomManager *services.RoomManager
 	matchmaking services.Matchmaking
 	// playerConnMu also protects match registration and lookup.
-	matches       map[string]services.TicTacToeMatch
-	matchByPlayer map[string]string
-	nextMatchID   uint64
-	playerSvc     *services.PlayerService
-	playerConns   map[string]*Client
-	playerConnMu  sync.RWMutex
+	matches            map[string]services.TicTacToeMatch
+	matchByPlayer      map[string]string
+	nextMatchID        uint64
+	missedMatchResults map[string]services.TicTacToeMatch
+	playerSvc          *services.PlayerService
+	playerConns        map[string]*Client
+	playerConnMu       sync.RWMutex
 }
 
 type Client struct {
@@ -52,15 +53,16 @@ type Client struct {
 
 func NewHub(roomManager *services.RoomManager, playerSvc *services.PlayerService) *Hub {
 	return &Hub{
-		clients:       make(map[*Client]bool),
-		broadcast:     make(chan interface{}, 256),
-		register:      make(chan *Client),
-		unregister:    make(chan *Client),
-		roomManager:   roomManager,
-		playerSvc:     playerSvc,
-		playerConns:   make(map[string]*Client),
-		matches:       make(map[string]services.TicTacToeMatch),
-		matchByPlayer: make(map[string]string),
+		clients:            make(map[*Client]bool),
+		broadcast:          make(chan interface{}, 256),
+		register:           make(chan *Client),
+		unregister:         make(chan *Client),
+		roomManager:        roomManager,
+		playerSvc:          playerSvc,
+		playerConns:        make(map[string]*Client),
+		matches:            make(map[string]services.TicTacToeMatch),
+		matchByPlayer:      make(map[string]string),
+		missedMatchResults: make(map[string]services.TicTacToeMatch),
 	}
 }
 
@@ -78,6 +80,7 @@ func (h *Hub) Run() {
 			current := h.playerConns[client.playerID] == client
 			if current {
 				delete(h.playerConns, client.playerID)
+				h.pauseTicTacToeMatch(client.playerID)
 				h.matchmaking.LeaveQueue(client.playerID)
 				h.roomManager.RemovePlayer(client.playerID)
 			}
@@ -267,7 +270,7 @@ func (c *Client) handlePlayerJoin(msg map[string]interface{}) {
 	c.roomID = roomID
 
 	c.hub.playerConnMu.Lock()
-	c.hub.playerConns[playerID] = c
+	c.hub.resumeTicTacToeMatch(c)
 	c.hub.playerConnMu.Unlock()
 
 	player := &models.Player{
