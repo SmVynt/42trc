@@ -35,6 +35,9 @@ export type TicTacToeMatch = {
 
 export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: () => void; resumedMatch: TicTacToeMatch | null }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const confirmation = useRef<HTMLDialogElement>(null)
+  const returnAfterQueue = useRef(false)
+  const [leaving, setLeaving] = useState(false)
   const [searching, setSearching] = useState(false)
   const [match, setMatch] = useState<TicTacToeMatch | null>(resumedMatch)
   const [error, setError] = useState('')
@@ -59,15 +62,23 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
           setSearching(true)
           break
         case 'tictactoe:idle':
+          if (returnAfterQueue.current) onClose()
+          returnAfterQueue.current = false
           setSearching(false)
           break
         case 'tictactoe:matched':
         case 'tictactoe:state':
+          returnAfterQueue.current = false
           setMatch(payload as TicTacToeMatch)
           setSearching(false)
           setError('')
           break
+        case 'tictactoe:left':
+          onClose()
+          break
         case 'tictactoe:error':
+          returnAfterQueue.current = false
+          setLeaving(false)
           setSearching(false)
           setError(String(payload))
           break
@@ -76,7 +87,7 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
 
     gameSocket.on('player:action', handleAction)
     return () => gameSocket.off('player:action', handleAction)
-  }, [])
+  }, [onClose])
 
   useEffect(() => {
     if (resumedMatch) setMatch(resumedMatch)
@@ -91,12 +102,21 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
 
   useEffect(() => {
     if (!winner) return
+    confirmation.current?.close()
     const timer = window.setTimeout(onClose, 5000)
     return () => window.clearTimeout(timer)
   }, [winner, onClose])
 
   const close = () => {
-    if (searching) gameSocket.sendAction('tictactoe:leaveQueue')
+    if (match && !winner) {
+      if (!leaving) confirmation.current?.showModal()
+      return
+    }
+    if (searching) {
+      returnAfterQueue.current = true
+      gameSocket.sendAction('tictactoe:leaveQueue')
+      return
+    }
     onClose()
   }
 
@@ -111,73 +131,91 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
   }
 
   return (
-    <dialog
-      ref={dialog}
-      className="tic-tac-toe"
-      style={boardPalette}
-      aria-labelledby="tic-tac-toe-title"
-      onCancel={(event) => {
-        event.preventDefault()
-        close()
-      }}
-    >
-      <header>
-        <h2 id="tic-tac-toe-title">Tic-Tac-Toe</h2>
-        {match && <span>You play as {mark}</span>}
-      </header>
-      <p role="status">{status}</p>
+    <>
+      <dialog
+        ref={dialog}
+        className="tic-tac-toe"
+        style={boardPalette}
+        aria-labelledby="tic-tac-toe-title"
+        onCancel={(event) => {
+          event.preventDefault()
+          close()
+        }}
+      >
+        <header>
+          <h2 id="tic-tac-toe-title">Tic-Tac-Toe</h2>
+          {match && <span>You play as {mark}</span>}
+        </header>
+        <p role="status">{status}</p>
 
-      <div className="tic-tac-toe-board" aria-label="Game board" role="group">
-        {board.map((cell, index) => (
-          <button
-            key={index}
-            type="button"
-            aria-label={`Cell ${index + 1}, ${cell || 'empty'}`}
-            data-mark={cell}
-            disabled={!canMove || Boolean(cell)}
-            onClick={() => {
-              if (!match || !canMove || cell) return
-              gameSocket.sendAction('tictactoe:move', {
-                matchId: match.id,
-                cell: index,
-                version: match.version,
-              })
-            }}
-          >
-            {cell}
+        <div className="tic-tac-toe-board" aria-label="Game board" role="group">
+          {board.map((cell, index) => (
+            <button
+              key={index}
+              type="button"
+              aria-label={`Cell ${index + 1}, ${cell || 'empty'}`}
+              data-mark={cell}
+              disabled={!canMove || Boolean(cell)}
+              onClick={() => {
+                if (!match || !canMove || cell) return
+                gameSocket.sendAction('tictactoe:move', {
+                  matchId: match.id,
+                  cell: index,
+                  version: match.version,
+                })
+              }}
+            >
+              {cell}
+            </button>
+          ))}
+          {firstCell !== undefined && lastCell !== undefined && (
+            <svg className="tic-tac-toe-win" viewBox="0 0 300 300" aria-hidden="true" data-mark={winner}>
+              <line
+                x1={(firstCell % 3) * 100 + 50}
+                y1={Math.floor(firstCell / 3) * 100 + 50}
+                x2={(lastCell % 3) * 100 + 50}
+                y2={Math.floor(lastCell / 3) * 100 + 50}
+                pathLength="1"
+              />
+            </svg>
+          )}
+        </div>
+
+        {error && <p role="alert">{error}</p>}
+        <footer>
+          {!match && !searching && (
+            <button type="button" onClick={() => {
+              setError('')
+              setSearching(true)
+              gameSocket.sendAction('tictactoe:joinQueue')
+            }}>
+              Find opponent
+            </button>
+          )}
+          {!match && searching && (
+            <button type="button" onClick={() => gameSocket.sendAction('tictactoe:leaveQueue')}>
+              Cancel search
+            </button>
+          )}
+          <button type="button" onClick={close} disabled={leaving && !winner}>
+            {match && !winner ? 'Leave match' : 'Return to hub'}
           </button>
-        ))}
-        {firstCell !== undefined && lastCell !== undefined && (
-          <svg className="tic-tac-toe-win" viewBox="0 0 300 300" aria-hidden="true" data-mark={winner}>
-            <line
-              x1={(firstCell % 3) * 100 + 50}
-              y1={Math.floor(firstCell / 3) * 100 + 50}
-              x2={(lastCell % 3) * 100 + 50}
-              y2={Math.floor(lastCell / 3) * 100 + 50}
-              pathLength="1"
-            />
-          </svg>
-        )}
-      </div>
-
-      {error && <p role="alert">{error}</p>}
-      <footer>
-        {!match && !searching && (
+        </footer>
+      </dialog>
+      <dialog ref={confirmation} className="tic-tac-toe" style={boardPalette} aria-labelledby="tic-tac-toe-leave-title">
+        <h2 id="tic-tac-toe-leave-title">Are you sure?</h2>
+        <p>Leaving counts as a loss.</p>
+        <footer>
+          <button type="button" onClick={() => confirmation.current?.close()}>No</button>
           <button type="button" onClick={() => {
+            confirmation.current?.close()
+            if (!match || winner) return
             setError('')
-            setSearching(true)
-            gameSocket.sendAction('tictactoe:joinQueue')
-          }}>
-            Find opponent
-          </button>
-        )}
-        {!match && searching && (
-          <button type="button" onClick={() => gameSocket.sendAction('tictactoe:leaveQueue')}>
-            Cancel search
-          </button>
-        )}
-        <button type="button" onClick={close}>Return to hub</button>
-      </footer>
-    </dialog>
+            setLeaving(true)
+            gameSocket.sendAction('tictactoe:leaveMatch', { matchId: match.id })
+          }}>Yes</button>
+        </footer>
+      </dialog>
+    </>
   )
 }

@@ -347,6 +347,9 @@ func (c *Client) handlePlayerAction(msg map[string]interface{}) {
 	case "tictactoe:joinQueue", "tictactoe:leaveQueue":
 		c.handleMatchmakingAction(action)
 		return
+	case "tictactoe:leaveMatch":
+		c.handleTicTacToeLeave(msg["payload"])
+		return
 	case "tictactoe:move":
 		c.handleTicTacToeMove(msg["payload"])
 		return

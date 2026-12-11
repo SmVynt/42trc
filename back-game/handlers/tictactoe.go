@@ -53,6 +53,43 @@ func (c *Client) handleTicTacToeMove(payload interface{}) {
 	h.broadcastTicTacToeState(match)
 }
 
+func (c *Client) handleTicTacToeLeave(payload interface{}) {
+	fields, _ := payload.(map[string]interface{})
+	matchID := asString(fields["matchId"])
+
+	h := c.hub
+	h.playerConnMu.Lock()
+	defer h.playerConnMu.Unlock()
+	if h.playerConns[c.playerID] != c {
+		return
+	}
+	match, ok := h.matches[matchID]
+	if !ok || h.matchByPlayer[c.playerID] != matchID {
+		c.sendMatchmakingUpdate("tictactoe:error", "Match is unavailable.")
+		return
+	}
+	if !h.expireTicTacToeMatch(matchID) {
+		c.sendMatchmakingUpdate("tictactoe:error", "Could not save the result. Try again.")
+		return
+	}
+	if _, active := h.matches[matchID]; !active {
+		c.sendMatchmakingUpdate("tictactoe:left", nil)
+		return
+	}
+
+	match.Result = "X"
+	if c.playerID == match.XPlayerID {
+		match.Result = "O"
+	}
+	match.Turn = ""
+	match.Version++
+	if !h.finishTicTacToeMatch(match) {
+		c.sendMatchmakingUpdate("tictactoe:error", "Could not save the result. Try again.")
+		return
+	}
+	c.sendMatchmakingUpdate("tictactoe:left", nil)
+}
+
 const ticTacToeReconnectWindow = 15 * time.Second
 
 // Match lifecycle helpers are called with playerConnMu held.
