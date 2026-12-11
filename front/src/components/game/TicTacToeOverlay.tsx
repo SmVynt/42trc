@@ -25,6 +25,8 @@ export type TicTacToeMatch = {
   xReconnectDeadline?: number
   oReconnectDeadline?: number
   id: string
+  xUsername: string
+  oUsername: string
   xPlayerId: string
   oPlayerId: string
   board: (Mark | '')[]
@@ -127,7 +129,8 @@ export default function TicTacToeOverlay({ onClose, resumedMatch }: { onClose: (
     const seconds = Math.min(15, Math.max(0, Math.ceil((deadline - now) / 1000)))
     status = `Waiting for reconnection… ${seconds}s`
   } else if (match) {
-    status = canMove ? 'Your turn' : 'Opponent’s turn'
+    const opponent = (mark === 'X' ? match.oUsername : match.xUsername) || 'Opponent'
+    status = canMove ? 'Your turn' : `${opponent}’s turn`
   }
 
   return (

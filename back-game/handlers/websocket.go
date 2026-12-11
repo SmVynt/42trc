@@ -44,6 +44,7 @@ type Hub struct {
 
 type Client struct {
 	playerID string
+	username string
 	userID   int64
 	conn     *websocket.Conn
 	send     chan interface{}
@@ -267,6 +268,7 @@ func (c *Client) handlePlayerJoin(msg map[string]interface{}) {
 	c.hub.playerSvc.CreatePlayer(playerID, username, roomID)
 
 	c.playerID = playerID
+	c.username = username
 	c.roomID = roomID
 
 	c.hub.playerConnMu.Lock()
@@ -407,8 +409,10 @@ func (c *Client) handleMatchmakingAction(action string) {
 	match := services.TicTacToeMatch{
 		ID:        strconv.FormatUint(h.nextMatchID, 10),
 		XPlayerID: xPlayer.playerID,
+		XUsername: xPlayer.username,
 		XUserID:   xPlayer.userID,
 		OPlayerID: oPlayer.playerID,
+		OUsername: oPlayer.username,
 		OUserID:   oPlayer.userID,
 		Turn:      "X",
 		Version:   1,

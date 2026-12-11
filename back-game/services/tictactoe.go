@@ -6,6 +6,8 @@ import (
 )
 
 type TicTacToeMatch struct {
+	XUsername          string    `json:"xUsername"`
+	OUsername          string    `json:"oUsername"`
 	XReconnectDeadline int64     `json:"xReconnectDeadline,omitempty"`
 	OReconnectDeadline int64     `json:"oReconnectDeadline,omitempty"`
 	ID                 string    `json:"id"`
