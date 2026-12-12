@@ -33,6 +33,7 @@ export interface PlayerPosition {
   x: number
   y: number
   z: number
+  rotY?: number
 }
 
 const PlayerModel = ({ user, controlsRef, controllerRef }: PlayerModelProps) => {
@@ -399,7 +400,7 @@ const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onP
     if (controlsRef.current && onPositionChange && state.clock.elapsedTime - lastPositionUpdateTime.current >= 0.1) {
       lastPositionUpdateTime.current = state.clock.elapsedTime
       const position = controlsRef.current.getPosition()
-      onPositionChange({ x: position.x, y: position.y, z: position.z })
+      onPositionChange({ x: position.x, y: position.y, z: position.z, rotY: controlsRef.current.currentRotationY })
     }
   })
 

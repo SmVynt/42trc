@@ -12,6 +12,7 @@ import type { PlayerPosition } from '../components/game/Player'
 import { GameConfig } from '../components/game/utils/gameConfig'
 import FishingOverlay from '../components/game/fishing/FishingOverlay'
 import LeaderboardOverlay from '../components/game/LeaderboardOverlay'
+import JournalOverlay from '../components/game/JournalOverlay'
 
 const actionButtonStyle: React.CSSProperties = {
   padding: '10px 18px', borderRadius: 8, border: 'none',
@@ -39,7 +40,7 @@ const KeyHint = ({ k, label }: { k: string; label: string }) => (
 
 const GamePage = () => {
   const { user, loading } = useAuth()
-  const [activeOverlay, setActiveOverlay] = useState<'store' | 'inventory' | 'slot' | 'ticTacToe' | 'fishing' | 'leaderboard' | null>(null)
+  const [activeOverlay, setActiveOverlay] = useState<'store' | 'inventory' | 'slot' | 'ticTacToe' | 'fishing' | 'leaderboard' | 'journal' | null>(null)
   const closeTicTacToe = useCallback(() => setActiveOverlay(null), [])
   const [isSlotNearby, setIsSlotNearby] = useState(false)
   const [isFishingSpotNearby, setIsFishingSpotNearby] = useState(false)
@@ -87,6 +88,11 @@ const GamePage = () => {
       if (event.code === 'KeyL' && !event.repeat) {
         if (activeOverlay === 'leaderboard') { setActiveOverlay(null); return }
         if (!activeOverlay) { event.preventDefault(); setActiveOverlay('leaderboard') }
+      }
+
+      if (event.code === 'KeyJ' && !event.repeat) {
+        if (activeOverlay === 'journal') { setActiveOverlay(null); return }
+        if (!activeOverlay) { event.preventDefault(); setActiveOverlay('journal') }
       }
 
       if (event.code === 'Escape' && activeOverlay !== 'ticTacToe') {
@@ -147,6 +153,7 @@ const GamePage = () => {
                 <KeyHint k="I" label="Inventory" />
                 <KeyHint k="L" label="Leaderboard" />
                 <KeyHint k="M" label="Map" />
+                <KeyHint k="J" label="Journal" />
               </div>
             </div>
           )}
@@ -167,6 +174,7 @@ const GamePage = () => {
           {activeOverlay === 'ticTacToe' && <TicTacToeOverlay onClose={closeTicTacToe} />}
           {activeOverlay === 'fishing' && <FishingOverlay equippedRodId={user.equippedRodId ?? null} onClose={() => setActiveOverlay(null)} />}
           {activeOverlay === 'leaderboard' && <LeaderboardOverlay onClose={() => setActiveOverlay(null)} />}
+          {activeOverlay === 'journal' && <JournalOverlay onClose={() => setActiveOverlay(null)} />}
         </section>
       </main>
     </PlayersProvider>
