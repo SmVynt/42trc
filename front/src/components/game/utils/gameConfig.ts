@@ -8,7 +8,7 @@ export class GameConfig {
   // Fixed isometric camera
   static readonly CAMERA_DISTANCE = 14
   static readonly CAMERA_HEIGHT = 7
-  static readonly CAMERA_ANGLE = Math.PI * 5 / 4 // 45 degrees
+  static readonly CAMERA_ANGLE = Math.PI  // 180
   static readonly CAMERA_FOV = 30 // degrees
 
   // Player movement

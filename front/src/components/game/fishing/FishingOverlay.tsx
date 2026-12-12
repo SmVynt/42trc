@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { fishingActive } from './FishingState'
 import { http } from '../../../api/http'
 import { tokenService } from '../../../storage/token.service'
+import { fishIconUrl } from '../utils/fishIcons'
 
 interface FishingOverlayProps {
   equippedRodId: number | null
@@ -28,7 +29,18 @@ interface Rod {
 const BASE_GRAVITY = 0.00012
 const BASE_LIFT = 0.0002
 const BITE_WINDOW_MS = 900
+const RECAST_DELAY_MS = 800 // Space ignored this long after the result shows
  
+const castAgainStyle: React.CSSProperties = {
+  marginTop: 12, padding: '8px 18px', borderRadius: 8, border: 'none',
+  background: '#4cd17a', color: '#0f2233', fontWeight: 700, cursor: 'pointer',
+}
+
+const centerStyle: React.CSSProperties = {
+  flex: 1, display: 'flex', flexDirection: 'column',
+  alignItems: 'center', justifyContent: 'center', gap: 8, textAlign: 'center',
+}
+
 type Status = 'loading' | 'no-rod' | 'casting' | 'bite' | 'playing' | 'caught' | 'lost'
 
 const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
@@ -57,6 +69,34 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
 
   const [render, setRender] = useState({ bar: 0.5, fish: 0.5, prog: 0.4 })
   const [biteLeft, setBiteLeft] = useState(1)
+  const [record, setRecord] = useState<{ firstCatch: boolean; personalBest: boolean; previousBest?: number } | null>(null)
+
+  // Each cast gets a number; responses from older casts are ignored
+  const castSeq = useRef(0)
+
+  const cast = () => {
+    const seq = ++castSeq.current
+    setFish(null); setWeight(null); setRecord(null); setBiteLeft(1)
+    setStatus('loading')
+    http<CaughtFish>('/api/fishing/cast', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((data) => {
+        if (seq !== castSeq.current) return
+        setFish(data)
+        fishSpeed.current = data.speed
+        escapeRate.current = data.escapeRate
+        barPos.current = 0.5; barVel.current = 0
+        fishPos.current = 0.5; progress.current = 0.4
+        setStatus('casting')
+      })
+      .catch((e) => {
+        if (seq !== castSeq.current) return
+        console.error('cast failed:', e)
+        setStatus('lost')
+      })
+  }
 
   useEffect(() => {
     fishingActive.current = true
@@ -80,22 +120,10 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
         lift.current = BASE_LIFT * rod.control
         gravity.current = BASE_GRAVITY / rod.control
  
-        return http<CaughtFish>('/api/fishing/cast', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${token}` },
-        })
-          .then((data: CaughtFish) => {
-            if (cancelled) return
-            setFish(data)
-            fishSpeed.current = data.speed
-            escapeRate.current = data.escapeRate
-            barPos.current = 0.5; barVel.current = 0
-            fishPos.current = 0.5; progress.current = 0.4
-            setStatus('casting')
-          })
+        cast()
       })
       .catch((e) => { if (!cancelled) { console.error('fishing failed:', e); setStatus('lost') } })
-    return () => { cancelled = true }
+    return () => { cancelled = true; castSeq.current++ }
   }, [equippedRodId, token])
 
   // Casting: wait a random time, then the fish bites
@@ -196,13 +224,34 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
   // Caught: tell the server to save the fish rolled on cast
   useEffect(() => {
     if (status !== 'caught' || !token) return
-    http<{ catch: { weight: number } }>('/api/fishing/catch', {
+    
+    http<{ catch: { weight: number }; firstCatch: boolean; personalBest: boolean; previousBest?: number }>('/api/fishing/catch', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
     })
-      .then((data) => setWeight(data.catch.weight))
-      .catch((e) => console.error('saving catch failed:', e))
+    .then((data) => {
+      setRecord({ firstCatch: data.firstCatch, personalBest: data.personalBest, previousBest: data.previousBest })
+      setWeight(data.catch.weight)
+    })
+    .catch((e) => { console.error('saving catch failed:', e); setStatus('lost') })
   }, [status, token])
+  
+  // Result screen: Space casts again (once the catch is saved)
+  useEffect(() => {
+    const ready = status === 'lost' || (status === 'caught' && weight != null)
+    if (!ready) return
+
+    const readyAt = performance.now() + RECAST_DELAY_MS
+    
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat) return
+      if (performance.now() < readyAt) return
+      e.preventDefault()
+      cast()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [status, weight])
 
   return (
     <div
@@ -215,7 +264,8 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
       <div
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: 320, padding: 24, borderRadius: 12,
+          width: 380, height: 460, padding: 28, borderRadius: 14, boxSizing: 'border-box',
+          display: 'flex', flexDirection: 'column',
           background: '#0f2233', color: '#e6f0f6', boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
         }}
       >
@@ -225,24 +275,24 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
         </div>
 
         {status === 'loading' && (
-          <div style={{ textAlign: 'center', padding: '40px 0', opacity: 0.7 }}>Loading…</div>
+          <div style={{ ...centerStyle, opacity: 0.7 }}>Loading…</div>
         )}
 
         {status === 'no-rod' && (
-          <div style={{ textAlign: 'center', padding: '40px 0', opacity: 0.85 }}>
+          <div style={{ ...centerStyle, opacity: 0.85 }}>
             Equip a rod in your inventory (I) first.
           </div>
         )}
 
         {status === 'casting' && (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={centerStyle}>
             <div style={{ fontSize: 48 }}>🎣</div>
-            <p style={{ fontSize: 16, marginTop: 12, opacity: 0.8 }}>Waiting for a bite…</p>
+            <p style={{ fontSize: 16, margin: 0, opacity: 0.8 }}>Waiting for a bite…</p>
           </div>
         )}
  
         {status === 'bite' && (
-          <div style={{ padding: '30px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
+          <div style={{ ...centerStyle, gap: 16 }}>
             <p style={{ fontSize: 20, fontWeight: 700, margin: 0 }}>Press SPACE!</p>
             <div style={{ position: 'relative', width: '100%', height: 18, background: '#0a2e44', borderRadius: 9, overflow: 'hidden' }}>
               <div style={{
@@ -255,7 +305,7 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
         )}
 
         {status === 'playing' && (
-          <>
+          <div style={centerStyle}>
             <div style={{ display: 'flex', gap: 12, height: 280 }}>
               <div
                 onMouseDown={() => (holding.current = true)}
@@ -289,21 +339,40 @@ const FishingOverlay = ({ equippedRodId, onClose }: FishingOverlayProps) => {
             <p style={{ marginTop: 14, fontSize: 13, opacity: 0.75, textAlign: 'center' }}>
               Hold <b>Space</b> (or the mouse) to keep the fish in the green zone
             </p>
-          </>
+          </div>
         )}
 
         {status === 'caught' && (
-          <div style={{ textAlign: 'center', padding: '30px 0' }}>
-            <div style={{ fontSize: 48 }}>🐟</div>
-            <p style={{ fontSize: 18, margin: '12px 0 0' }}>
+          <div style={centerStyle}>
+            {fish && fishIconUrl(fish.name) && (
+              <img src={fishIconUrl(fish.name)} alt={fish.name} style={{ width: 160, height: 160, objectFit: 'contain' }} />
+            )}
+            <p style={{ fontSize: 18, margin: 0 }}>
               Caught a {fish?.name}{weight != null && ` — ${weight.toFixed(2)} kg`}!
             </p>
+            {record?.personalBest && (
+              <p style={{ margin: 0, color: '#f4c430', fontWeight: 700 }}>
+                New personal best!{' '}
+                <span style={{ opacity: 0.7, fontWeight: 400 }}>(previous {record.previousBest?.toFixed(2)} kg)</span>
+              </p>
+            )}
+            {record?.firstCatch && (
+              <p style={{ margin: 0, color: '#4cd17a', fontWeight: 700 }}>First {fish?.name}!</p>
+            )}
+            <button
+              onClick={cast}
+              disabled={weight == null}
+              style={{ ...castAgainStyle, opacity: weight == null ? 0.5 : 1, cursor: weight == null ? 'default' : 'pointer' }}
+            >
+              {weight == null ? 'Saving…' : 'Cast again'}
+            </button>
           </div>
         )}
         {status === 'lost' && (
-          <div style={{ textAlign: 'center', padding: '30px 0' }}>
+          <div style={centerStyle}>
             <div style={{ fontSize: 48, opacity: 0.4 }}>🎣</div>
-            <p style={{ fontSize: 18, margin: '12px 0 0' }}>Got away…</p>
+            <p style={{ fontSize: 18, margin: 0 }}>Got away…</p>
+            <button onClick={cast} style={castAgainStyle}>Cast again</button>
           </div>
         )}
       </div>

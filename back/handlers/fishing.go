@@ -1,12 +1,14 @@
 package handlers
 
 import (
+	"database/sql"
 	"errors"
 	"math"
 	"math/rand"
 	"net/http"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/SmVynt/42trc/back/internal/auth"
 	"github.com/SmVynt/42trc/back/models"
@@ -16,8 +18,16 @@ import (
 
 // pendingCasts holds the fish rolled by CastFish for each user until it is
 // caught. CatchFish only saves this fish, so the client can't pick one.
+// A cast expires after castTTL, so it can't be kept open and caught later.
+const castTTL = 5 * 60 * time.Second
+
+type pendingCast struct {
+	FishID uint
+	CastAt time.Time
+}
+
 var (
-	pendingCasts   = map[uint]uint{} // userID -> fishID
+	pendingCasts   = map[uint]pendingCast{}
 	pendingCastsMu sync.Mutex
 )
 
@@ -63,7 +73,7 @@ func CastFish(db *gorm.DB) gin.HandlerFunc {
 		}
 
 		pendingCastsMu.Lock()
-		pendingCasts[user.ID] = picked.ID
+		pendingCasts[user.ID] = pendingCast{FishID: picked.ID, CastAt: time.Now()}
 		pendingCastsMu.Unlock()
 
 		c.JSON(http.StatusOK, picked)
@@ -100,23 +110,31 @@ func CreateRods(db *gorm.DB) error {
 // CreateFish inserts the base fish if they don't exist yet
 func CreateFish(db *gorm.DB) error {
 	fish := []models.Fish{
-		{Name: "Carp", Speed: 0.28, EscapeRate: 0.35, Rarity: 5, MinWeight: 0.5, MaxWeight: 4}, // slow, forgiving
-		{Name: "Bass", Speed: 0.42, EscapeRate: 0.45, Rarity: 3, MinWeight: 0.3, MaxWeight: 3},
-		{Name: "Pike", Speed: 0.62, EscapeRate: 0.60, Rarity: 1, MinWeight: 1.0, MaxWeight: 12}, // fast, punishing
+		{Name: "Carp", Speed: 0.28, EscapeRate: 0.35, Rarity: 10, MinWeight: 0.5, MaxWeight: 4}, // slow, forgiving
+		{Name: "Perch", Speed: 0.35, EscapeRate: 0.40, Rarity: 7, MinWeight: 0.2, MaxWeight: 2},
+		{Name: "Bass", Speed: 0.42, EscapeRate: 0.45, Rarity: 5, MinWeight: 0.3, MaxWeight: 3},
+		{Name: "Pike", Speed: 0.62, EscapeRate: 0.60, Rarity: 2, MinWeight: 1.0, MaxWeight: 12}, // fast, punishing
+		{Name: "Koi", Speed: 0.55, EscapeRate: 0.55, Rarity: 1, MinWeight: 1.0, MaxWeight: 8},   // rarest, valuable
 	}
 	for i := range fish {
-		if err := db.Where("name = ?", fish[i].Name).FirstOrCreate(&fish[i]).Error; err != nil {
+		if err := db.Where("name = ?", fish[i].Name).
+			Assign(fish[i]).
+			FirstOrCreate(&fish[i]).Error; err != nil {
 			return err
 		}
 	}
 
 	items := []models.Item{
 		{ID: fishItemID("Carp"), Name: "Carp", Category: "fish", IsSellable: true, Price: 5},
+		{ID: fishItemID("Perch"), Name: "Perch", Category: "fish", IsSellable: true, Price: 7},
 		{ID: fishItemID("Bass"), Name: "Bass", Category: "fish", IsSellable: true, Price: 10},
 		{ID: fishItemID("Pike"), Name: "Pike", Category: "fish", IsSellable: true, Price: 25},
+		{ID: fishItemID("Koi"), Name: "Koi", Category: "fish", IsSellable: true, Price: 40},
 	}
 	for i := range items {
-		if err := db.Where("id = ?", items[i].ID).FirstOrCreate(&items[i]).Error; err != nil {
+		if err := db.Where("id = ?", items[i].ID).
+			Assign(items[i]).
+			FirstOrCreate(&items[i]).Error; err != nil {
 			return err
 		}
 	}
@@ -152,6 +170,17 @@ func incrementInventoryItem(tx *gorm.DB, inventoryID uint) error {
 		Update("quantity", gorm.Expr("quantity + ?", 1)).Error
 }
 
+// previousBestWeight returns the user's heaviest catch of this fish so far.
+// Valid is false if they never caught it.
+func previousBestWeight(tx *gorm.DB, userID, fishID uint) (sql.NullFloat64, error) {
+	var best sql.NullFloat64
+	err := tx.Model(&models.FishCatch{}).
+		Select("MAX(weight)").
+		Where("user_id = ? AND fish_id = ?", userID, fishID).
+		Row().Scan(&best)
+	return best, err
+}
+
 // CatchFish saves the user's pending fish (rolled by CastFish) as a catch.
 func CatchFish(db *gorm.DB) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -161,7 +190,7 @@ func CatchFish(db *gorm.DB) gin.HandlerFunc {
 		}
 
 		pendingCastsMu.Lock()
-		fishID, found := pendingCasts[user.ID]
+		cast, found := pendingCasts[user.ID]
 		delete(pendingCasts, user.ID)
 		pendingCastsMu.Unlock()
 
@@ -169,9 +198,13 @@ func CatchFish(db *gorm.DB) gin.HandlerFunc {
 			c.JSON(http.StatusBadRequest, gin.H{"message": "No fish on the line."})
 			return
 		}
+		if time.Since(cast.CastAt) > castTTL {
+			c.JSON(http.StatusBadRequest, gin.H{"message": "Cast expired."})
+			return
+		}
 
 		var fish models.Fish
-		if err := db.First(&fish, fishID).Error; err != nil {
+		if err := db.First(&fish, cast.FishID).Error; err != nil {
 			c.JSON(http.StatusNotFound, gin.H{"message": "Fish not found."})
 			return
 		}
@@ -186,23 +219,38 @@ func CatchFish(db *gorm.DB) gin.HandlerFunc {
 			Weight: weight,
 		}
 
+		// Previous best for this fish (Valid=false means first catch).
+		prevBest, err := previousBestWeight(db, user.ID, fish.ID)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "Failed to load previous best."})
+			return
+		}
+
 		// Save the catch (leaderboard) and add the fish to the inventory together.
-		err := db.Transaction(func(tx *gorm.DB) error {
+		err = db.Transaction(func(tx *gorm.DB) error {
 			if err := tx.Create(&catch).Error; err != nil {
 				return err
 			}
 			return addFishToInventory(tx, user.ID, fishItemID(fish.Name))
 		})
+
 		if err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{"message": "Failed to save catch."})
 			return
 		}
 
-		c.JSON(http.StatusCreated, gin.H{
-			"message": "Fish caught.",
-			"catch":   catch,
-			"fish":    fish,
-		})
+		resp := gin.H{
+			"message":      "Fish caught.",
+			"catch":        catch,
+			"fish":         fish,
+			"firstCatch":   !prevBest.Valid,
+			"personalBest": prevBest.Valid && weight > prevBest.Float64,
+		}
+		if prevBest.Valid {
+			resp["previousBest"] = prevBest.Float64
+		}
+
+		c.JSON(http.StatusCreated, resp)
 	}
 }
 
@@ -309,5 +357,38 @@ func GetLeaderboard(db *gorm.DB) gin.HandlerFunc {
 		default:
 			c.JSON(http.StatusBadRequest, gin.H{"message": "type must be count or biggest."})
 		}
+	}
+}
+
+// GetJournal returns every fish species, most common first, with the
+// current user's catch count and biggest catch (0 if never caught)
+func GetJournal(db *gorm.DB) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		user, ok := currentUserFromRequest(db, c)
+		if !ok {
+			return
+		}
+
+		var rows []struct {
+			ID        uint    `json:"id"`
+			Name      string  `json:"name"`
+			Rarity    int     `json:"rarity"`
+			MinWeight float64 `json:"minWeight"`
+			MaxWeight float64 `json:"maxWeight"`
+			Caught    int     `json:"caught"`
+			Biggest   float64 `json:"biggest"`
+		}
+		if err := db.Raw(`
+			SELECT f.id, f.name, f.rarity, f.min_weight, f.max_weight,
+				COUNT(fc.fish_id) AS caught,
+				COALESCE(MAX(fc.weight), 0) AS biggest
+			FROM fish f
+			LEFT JOIN fish_catches fc ON fc.fish_id = f.id AND fc.user_id = ?
+			GROUP BY f.id
+			ORDER BY f.rarity DESC, f.name`, user.ID).Scan(&rows).Error; err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"message": "Failed to load journal."})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"journal": rows})
 	}
 }

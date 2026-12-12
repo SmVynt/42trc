@@ -66,6 +66,7 @@ func main() {
 		api.POST("/gambling/slot", handlers.HandleSlotMachine(database.DB))
 		api.POST("/fishing/catch", handlers.CatchFish(database.DB))
 		api.GET("/fishing/leaderboard", handlers.GetLeaderboard(database.DB))
+		api.GET("/fishing/journal", handlers.GetJournal(database.DB))
 	}
 
 	apiV1 := r.Group("/api/v1")

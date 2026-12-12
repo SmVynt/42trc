@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react'
 import { RigidBody } from '@react-three/rapier'
 import { useGLTF } from '@react-three/drei'
+import { Box3 } from 'three'
 import ground from '../../assets/models/envir/ground_01.glb?url'
 import { convertToUnlit } from './utils/unlitMaterial'
 import TreesJSON from './spawns/trees.json?url'
@@ -11,6 +12,7 @@ import { Water } from './utils/shaders/Water'
 import SlotMachine3D, { SLOT_MACHINE_INTERACTION_RADIUS, SLOT_MACHINE_POSITION } from './SlotMachine3D'
 import PicnicTable3D from './PicnicTable3D'
 import InteractionRing from './InteractionRing'
+import Boundaries from './Boundaries'
 import { PICNIC_TABLE_POSITION, PICNIC_TABLE_RADIUS } from './utils/picnicTable'
 
 const World = () => {
@@ -26,6 +28,15 @@ const World = () => {
         })
         return clone
     }, [scene])
+
+    // Bounding box of the ground, used for the invisible map walls
+    const bounds = useMemo(() => {
+        if (!clonedScene) return null
+        clonedScene.updateMatrixWorld(true)
+        const box = new Box3().setFromObject(clonedScene)
+        console.log('ground bounds', box.min, box.max)
+        return box
+    }, [clonedScene])
 
     if (!clonedScene) return null
 
@@ -49,6 +60,7 @@ const World = () => {
                 useWind={false}
             />
             <Water position={[0, 0.25, 0]} width={250} height={250} />
+            {bounds && <Boundaries box={bounds} />}
             <SlotMachine3D />
             <PicnicTable3D />
             <InteractionRing
