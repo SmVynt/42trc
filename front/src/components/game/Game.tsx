@@ -63,6 +63,10 @@ const Game = ({ isOverlayOpen = false, onSlotNearby, onPicnicTableNearby, onPosi
       }}
     >
       Fish
+      <kbd style={{
+        marginLeft: 8, padding: '1px 6px', borderRadius: 4,
+        background: 'rgba(255,255,255,0.2)', fontFamily: 'inherit', fontSize: 13,
+      }}>F</kbd>
     </button>
     )}
     {fishingOpen && <FishingOverlay  equippedRodId={equippedRodId} onClose={() => setFishingOpen(false)} />}
