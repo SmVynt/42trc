@@ -5,7 +5,6 @@ export interface OtherPlayer {
   username: string
   position: { x: number; y: number; z: number }
   rotation: { y: number }
-  lastUpdateTime: number // Track when player was last updated
   state: 'idle' | 'walk' | 'run' | 'jump' | 'sit'
 }
 
@@ -15,7 +14,6 @@ interface PlayersContextType {
   updatePlayerPosition: (playerId: string, position: { x: number; y: number; z: number }, rotation: { y: number }, state?: OtherPlayer['state']) => void
   removePlayer: (playerId: string) => void
   setPlayersInRoom: (players: OtherPlayer[]) => void
-  cleanupInactivePlayers: (timeoutMs?: number) => void
 }
 
 const PlayersContext = createContext<PlayersContextType | null>(null)
@@ -24,7 +22,7 @@ export function PlayersProvider({ children }: { children: React.ReactNode }) {
   const [otherPlayers, setOtherPlayers] = useState<Map<string, OtherPlayer>>(new Map())
 
   const addPlayer = useCallback((player: OtherPlayer) => {
-    setOtherPlayers((prev) => new Map(prev).set(player.id, { ...player, lastUpdateTime: Date.now() }))
+    setOtherPlayers((prev) => new Map(prev).set(player.id, player))
   }, [])
 
   const updatePlayerPosition = useCallback(
@@ -33,7 +31,7 @@ export function PlayersProvider({ children }: { children: React.ReactNode }) {
         const updated = new Map(prev)
         const player = updated.get(playerId)
         if (player) {
-          updated.set(playerId, { ...player, position, rotation, state: state ?? player.state, lastUpdateTime: Date.now() })
+          updated.set(playerId, { ...player, position, rotation, state: state ?? player.state })
         }
         return updated
       })
@@ -49,27 +47,12 @@ export function PlayersProvider({ children }: { children: React.ReactNode }) {
     })
   }, [])
 
-  const cleanupInactivePlayers = useCallback((timeoutMs: number = 3000) => {
-    const now = Date.now()
-    setOtherPlayers((prev) => {
-      const updated = new Map(prev)
-      for (const [playerId, player] of updated) {
-        if (now - player.lastUpdateTime > timeoutMs) {
-          console.log(`Removing inactive player: ${playerId}`)
-          updated.delete(playerId)
-        }
-      }
-      return updated
-    })
-  }, [])
-
   const setPlayersInRoom = useCallback((players: OtherPlayer[]) => {
-    const now = Date.now()
-    setOtherPlayers(new Map(players.map((p) => [p.id, { ...p, lastUpdateTime: now }])))
+    setOtherPlayers(new Map(players.map((player) => [player.id, player])))
   }, [])
 
   return (
-    <PlayersContext.Provider value={{ otherPlayers, addPlayer, updatePlayerPosition, removePlayer, setPlayersInRoom, cleanupInactivePlayers }}>
+    <PlayersContext.Provider value={{ otherPlayers, addPlayer, updatePlayerPosition, removePlayer, setPlayersInRoom }}>
       {children}
     </PlayersContext.Provider>
   )
