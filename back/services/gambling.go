@@ -61,16 +61,7 @@ func (s *GamblingService) PlayCoinFlip(userID uint, betAmount int, guess string)
 	return &logEntry, nil
 }
 
-type SlotOutcome struct {
-	Symbols    [3]string `json:"symbols"`
-	WinAmount  int       `json:"winAmount"`
-	Multiplier int       `json:"multiplier"`
-	Message    string    `json:"message"`
-}
-
-var slotSymbols = [...]string{"🌴", "🍍", "🐚", "🔔", "💎"}
-
-// PlaySlotMachine resolves each reel and payout on the server, then persists
+// PlaySlotMachine selects a weighted outcome and payout on the server, then persists
 // the wallet change and round record in the same locked transaction.
 func (s *GamblingService) PlaySlotMachine(userID uint, betAmount int) (*models.GamblingLog, SlotOutcome, error) {
 	if betAmount <= 0 {
@@ -85,27 +76,11 @@ func (s *GamblingService) PlaySlotMachine(userID uint, betAmount int) (*models.G
 			return err
 		}
 
-		for reel := range outcome.Symbols {
-			index, err := randomIndex(len(slotSymbols))
-			if err != nil {
-				return err
-			}
-			outcome.Symbols[reel] = slotSymbols[index]
+		draw, err := randomIndex(slotDraws)
+		if err != nil {
+			return err
 		}
-
-		// Payout amounts are total returns, including the original bet.
-		payouts := map[string]int{"🌴": 2, "🍍": 3, "🐚": 4, "🔔": 8, "💎": 20}
-		if outcome.Symbols[0] == outcome.Symbols[1] && outcome.Symbols[1] == outcome.Symbols[2] {
-			outcome.Multiplier = payouts[outcome.Symbols[0]]
-			outcome.WinAmount = betAmount * outcome.Multiplier
-			outcome.Message = "Three of a kind!"
-		} else if outcome.Symbols[0] == outcome.Symbols[1] || outcome.Symbols[1] == outcome.Symbols[2] || outcome.Symbols[0] == outcome.Symbols[2] {
-			outcome.Multiplier = 1
-			outcome.WinAmount = betAmount
-			outcome.Message = "A matching pair returns your bet."
-		} else {
-			outcome.Message = "No match this time."
-		}
+		outcome = resolveSlot(draw, betAmount)
 
 		if err := settleGamblingRound(tx, user, betAmount, outcome.WinAmount); err != nil {
 			return err
