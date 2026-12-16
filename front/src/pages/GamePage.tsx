@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Navigate } from 'react-router-dom'
+import FishingShop from '../components/game/FishingShop'
 import Game from '../components/game/Game'
 import InventoryOverlay from '../components/game/InventoryOverlay'
 import StoreOverlay from '../components/game/StoreOverlay'
@@ -42,7 +43,7 @@ const KeyHint = ({ k, label }: { k: string; label: string }) => (
 
 const GamePage = () => {
   const { user, loading } = useAuth()
-  const [activeOverlay, setActiveOverlay] = useState<'store' | 'inventory' | 'slot' | 'ticTacToe' | 'fishing' | 'leaderboard' | 'journal' | null>(null)
+  const [activeOverlay, setActiveOverlay] = useState<'fishingShop' | 'store' | 'inventory' | 'slot' | 'ticTacToe' | 'fishing' | 'leaderboard' | 'journal' | null>(null)
   const [resumedMatch, setResumedMatch] = useState<TicTacToeMatch | null>(null)
   const closeTicTacToe = useCallback(() => {
     gameSocket.getRoomState()
@@ -70,8 +71,16 @@ const GamePage = () => {
   const [isDebugMapOpen, setIsDebugMapOpen] = useState(false)
   const [playerPosition, setPlayerPosition] = useState<PlayerPosition>({ x: GameConfig.START_X, y: GameConfig.START_Y, z: GameConfig.START_Z })
 
+  const [nearShop, setNearShop] = useState(false)
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.code === 'KeyE' && !event.repeat && nearShop && !activeOverlay) {
+        event.preventDefault()
+        setActiveOverlay('fishingShop')
+        return
+      }
+
       if (event.code === 'KeyB' && !event.repeat) {
         if (activeOverlay === 'store') { setActiveOverlay(null); return }
         if (!activeOverlay) { event.preventDefault(); setActiveOverlay('store') }
@@ -120,7 +129,7 @@ const GamePage = () => {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [activeOverlay, isSlotNearby, isFishingSpotNearby])
+  }, [activeOverlay, nearShop, isSlotNearby, isFishingSpotNearby])
 
   useEffect(() => {
     document.body.style.overflow = activeOverlay ? 'hidden' : ''
@@ -142,7 +151,7 @@ const GamePage = () => {
     <PlayersProvider>
       <main>
         <section style={{ position: 'relative', width: '100%', height: '100vh', display: 'grid', placeItems: 'center' }}>
-          <Game isOverlayOpen={activeOverlay !== null} onSlotNearby={setIsSlotNearby} onPicnicTableNearby={handlePicnicTableNearby} onFishingSpotNearby={setIsFishingSpotNearby} onPositionChange={setPlayerPosition} />
+          <Game onShopNearby={setNearShop} isOverlayOpen={activeOverlay !== null} onSlotNearby={setIsSlotNearby} onPicnicTableNearby={handlePicnicTableNearby} onFishingSpotNearby={setIsFishingSpotNearby} onPositionChange={setPlayerPosition} />
           {!activeOverlay && (
             <div
               style={{
@@ -180,11 +189,13 @@ const GamePage = () => {
               zIndex: 900, display: 'flex', gap: 8,
             }}>
               {isFishingSpotNearby && <ActionButton label="Fish" keyLabel="F" onClick={() => setActiveOverlay('fishing')} />}
+              {nearShop && <ActionButton label="Tackle shop" keyLabel="E" onClick={() => setActiveOverlay('fishingShop')} />}
               {isSlotNearby && <ActionButton label="Gamble" keyLabel="E" onClick={() => setActiveOverlay('slot')} />}
               {isPicnicTableNearby && <ActionButton label="Tic-Tac-Toe" keyLabel="E" onClick={() => setActiveOverlay('ticTacToe')} />}
             </div>
           )}
           {isDebugMapOpen && <DebugMap position={playerPosition} onClose={() => setIsDebugMapOpen(false)} />}
+          {activeOverlay === 'fishingShop' && <FishingShop onClose={() => setActiveOverlay(null)} />}
           {activeOverlay === 'store' && <StoreOverlay onClose={() => setActiveOverlay(null)} />}
           {activeOverlay === 'inventory' && <InventoryOverlay onClose={() => setActiveOverlay(null)} />}
           {activeOverlay === 'slot' && <SlotMachineOverlay onClose={() => setActiveOverlay(null)} />}

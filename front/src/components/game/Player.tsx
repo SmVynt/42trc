@@ -1,3 +1,4 @@
+import { SHOP_POSITION, SHOP_RADIUS } from './utils/fishingShop'
 import { isInsidePicnicTableRadius } from './utils/picnicTable'
 import React, { useEffect, useRef, useMemo } from 'react'
 import { useThree, useFrame } from '@react-three/fiber'
@@ -122,7 +123,7 @@ const PlayerModel = ({ user, controlsRef, controllerRef }: PlayerModelProps) => 
   )
 }
 
-const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onPicnicTableNearby, onPositionChange }: { user: any; isPaused?: boolean; onSlotNearby?: (nearby: boolean) => void; onFishingSpotNearby?: (nearby: boolean) => void; onPicnicTableNearby?: (nearby: boolean) => void; onPositionChange?: (position: PlayerPosition) => void }) => {
+const Player = ({ user, isPaused = false, onShopNearby, onSlotNearby, onFishingSpotNearby, onPicnicTableNearby, onPositionChange }: { user: any; isPaused?: boolean; onShopNearby?: (nearby: boolean) => void; onSlotNearby?: (nearby: boolean) => void; onFishingSpotNearby?: (nearby: boolean) => void; onPicnicTableNearby?: (nearby: boolean) => void; onPositionChange?: (position: PlayerPosition) => void }) => {
   const keysPressed = useRef<Record<string, boolean>>({})
   const lastMovementSendTime = useRef<number>(0)
   const movementUpdateInterval = 50 // ms (20 updates per second)
@@ -132,6 +133,7 @@ const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onP
   const isRotatingCamera = useRef(false)
 
   const controllerRef = useRef<any>(null)
+  const wasNearShop = useRef(false)
   const wasNearSlot = useRef(false)
   const wasNearPicnicTable = useRef(false)
   const lastPositionUpdateTime = useRef(0)
@@ -366,6 +368,15 @@ const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onP
       if (nearWater !== wasNearWater.current) {
         wasNearWater.current = nearWater
         onFishingSpotNearby(nearWater)
+      }
+    }
+
+    if (controlsRef.current && onShopNearby) {
+      const { x, z } = controlsRef.current.getPosition()
+      const nearby = Math.hypot(x - SHOP_POSITION[0], z - SHOP_POSITION[2]) <= SHOP_RADIUS
+      if (nearby !== wasNearShop.current) {
+        wasNearShop.current = nearby
+        onShopNearby(nearby)
       }
     }
 

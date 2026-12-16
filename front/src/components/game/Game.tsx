@@ -11,13 +11,14 @@ import type { PlayerPosition } from './Player'
 
 interface GameProps {
   isOverlayOpen?: boolean
+  onShopNearby?: (nearby: boolean) => void
   onSlotNearby?: (nearby: boolean) => void
   onPicnicTableNearby?: (nearby: boolean) => void
   onFishingSpotNearby?: (nearby: boolean) => void
   onPositionChange?: (position: PlayerPosition) => void
 }
 
-const Game = ({ isOverlayOpen = false, onSlotNearby, onPicnicTableNearby, onFishingSpotNearby, onPositionChange }: GameProps) => {
+const Game = ({ isOverlayOpen = false, onShopNearby, onSlotNearby, onPicnicTableNearby, onFishingSpotNearby, onPositionChange }: GameProps) => {
   const { user } = useAuth()
 
   return (
@@ -30,7 +31,7 @@ const Game = ({ isOverlayOpen = false, onSlotNearby, onPicnicTableNearby, onFish
         {/* <Lighting /> */}
         {/* <Physics debug> */}
         <Physics>
-          <Player user={user} isPaused={isOverlayOpen} onFishingSpotNearby={onFishingSpotNearby} onSlotNearby={onSlotNearby} onPicnicTableNearby={onPicnicTableNearby} onPositionChange={onPositionChange} />
+          <Player user={user} onShopNearby={onShopNearby} isPaused={isOverlayOpen} onFishingSpotNearby={onFishingSpotNearby} onSlotNearby={onSlotNearby} onPicnicTableNearby={onPicnicTableNearby} onPositionChange={onPositionChange} />
           <World />
         </Physics>
         <OtherPlayers />

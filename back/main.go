@@ -26,6 +26,7 @@ func main() {
 		&models.UserProject{},
 		&models.UserInventory{},
 		&models.Rod{},
+		&models.UserRod{},
 		&models.Fish{},
 		&models.FishCatch{},
 		&models.TeamMetadata{},
@@ -62,6 +63,8 @@ func main() {
 		api.POST("/gambling/coinflip", handlers.HandleCoinFlip(database.DB))
 		api.POST("/fishing/cast", handlers.CastFish(database.DB))
 		api.GET("/fishing/rods", handlers.GetRods(database.DB))
+		api.GET("/fishing/shop", handlers.RodShop(database.DB))
+		api.POST("/fishing/buy", handlers.BuyRod(database.DB))
 		api.POST("/fishing/equip", handlers.EquipRod(database.DB))
 		api.POST("/gambling/slot", handlers.HandleSlotMachine(database.DB))
 		api.POST("/fishing/catch", handlers.CatchFish(database.DB))

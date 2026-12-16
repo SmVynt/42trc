@@ -5,6 +5,7 @@ import "time"
 // Rod — a fishing rod. Its fields feed directly into the minigame:
 // they set the green-zone size and how the bar handles.
 type Rod struct {
+	Price     int     `gorm:"not null;default:0" json:"price"`
 	ID        uint    `gorm:"primaryKey" json:"id"`
 	Name      string  `gorm:"not null" json:"name"`
 	BarHeight float64 `gorm:"not null" json:"barHeight"` // green zone, % of track
@@ -35,3 +36,9 @@ type FishCatch struct {
 }
 
 func (Fish) TableName() string { return "fish" }
+
+// UserRod records purchased rods. Free starter rods are available to everyone.
+type UserRod struct {
+	UserID uint `gorm:"primaryKey;autoIncrement:false"`
+	RodID  uint `gorm:"primaryKey;autoIncrement:false"`
+}
