@@ -11,6 +11,8 @@ import { SpawnFromJSON } from './utils/SpawnFromJSON'
 import { Water } from './utils/shaders/Water'
 import SlotMachine3D, { SLOT_MACHINE_INTERACTION_RADIUS, SLOT_MACHINE_POSITION } from './SlotMachine3D'
 import PicnicTable3D from './PicnicTable3D'
+import FishingHut from './FishingHut'
+import { SHOP_POSITION, SHOP_RADIUS } from './utils/fishingShop'
 import InteractionRing from './InteractionRing'
 import Boundaries from './Boundaries'
 import { PICNIC_TABLE_POSITION, PICNIC_TABLE_RADIUS } from './utils/picnicTable'
@@ -63,6 +65,8 @@ const World = () => {
             {bounds && <Boundaries box={bounds} />}
             <SlotMachine3D />
             <PicnicTable3D />
+            <FishingHut />
+            <InteractionRing ground={clonedScene} position={SHOP_POSITION} radius={SHOP_RADIUS} />
             <InteractionRing
                 ground={clonedScene}
                 position={PICNIC_TABLE_POSITION}

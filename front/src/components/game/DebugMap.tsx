@@ -5,6 +5,7 @@ import ground from '../../assets/models/envir/ground_01.glb?url'
 import treeSpawns from './spawns/trees.json'
 import type { PlayerPosition } from './Player'
 import { SLOT_MACHINE_POSITION } from './SlotMachine3D'
+import { SHOP_POSITION } from './utils/fishingShop'
 import { PICNIC_TABLE_POSITION } from './utils/picnicTable'
 
 // World area shown on the map (ground model is ~200 x 200)
@@ -30,6 +31,7 @@ const MAX_ZOOM = 8
 const LAND_COLOR = '#0f172a'
 const WATER_COLOR = '#7dd3fc'
 const TREE_COLOR = '#22c55e'
+const SHOP_COLOR = '#fb7185'
 const SLOT_COLOR = '#f59e0b'
 const PLAYER_COLOR = '#38bdf8'
 const PICNIC_TABLE_COLOR = '#7a1bb9'
@@ -161,7 +163,7 @@ const DebugMap = ({ position, onClose }: { position: PlayerPosition; onClose: ()
           viewBox={`${viewX} ${viewY} ${viewW} ${viewH}`}
           onWheel={(e) => changeZoom(e.deltaY < 0 ? 1.25 : 0.8)}
           role="img"
-          aria-label="Coordinate grid showing water, trees, slot machine, and player"
+          aria-label="Coordinate grid showing water, trees, slot machine, picnic table, tackle shop, and player"
           style={{ width: '100%', display: 'block' }}
         >
           <rect x={MAP_LEFT} y={MAP_TOP} width={MAP_WIDTH} height={MAP_HEIGHT} fill={WATER_COLOR} stroke="#64748b" />
@@ -189,6 +191,10 @@ const DebugMap = ({ position, onClose }: { position: PlayerPosition; onClose: ()
           })}
           <rect x={toMapX(SLOT_MACHINE_POSITION[0]) - 5 / zoom} y={toMapY(SLOT_MACHINE_POSITION[2]) - 5 / zoom} width={10 / zoom} height={10 / zoom} fill={SLOT_COLOR} stroke="#451a03" vectorEffect="non-scaling-stroke" />
           <rect x={toMapX(PICNIC_TABLE_POSITION[0]) - 5 / zoom} y={toMapY(PICNIC_TABLE_POSITION[2]) - 5 / zoom} width={10 / zoom} height={10 / zoom} fill={PICNIC_TABLE_COLOR} stroke="#451a03" vectorEffect="non-scaling-stroke" />
+          <g transform={`translate(${toMapX(SHOP_POSITION[0])} ${toMapY(SHOP_POSITION[2])}) scale(${1 / zoom})`}>
+            <title>{`Tackle shop · X ${SHOP_POSITION[0]} · Z ${SHOP_POSITION[2]}`}</title>
+            <path d="M0 -7 L7 0 L0 7 L-7 0 Z" fill={SHOP_COLOR} stroke="#57152a" />
+          </g>
           {/* Player: arrow pointing where the character faces */}
           <g transform={`translate(${toMapX(position.x)} ${toMapY(position.z)}) rotate(${180 - ((position.rotY ?? 0) * 180) / Math.PI}) scale(${1 / zoom})`}>            <polygon
               points="0,-10 7,8 0,4 -7,8"
@@ -206,6 +212,7 @@ const DebugMap = ({ position, onClose }: { position: PlayerPosition; onClose: ()
           <span><i style={{ color: TREE_COLOR }}>●</i> Trees ({treeSpawns.length})</span>
           <span><i style={{ color: SLOT_COLOR }}>■</i> Slot machine</span>
           <span><i style={{ color: PICNIC_TABLE_COLOR }}>■</i> Tic-tac-toe</span>
+          <span><i style={{ color: SHOP_COLOR }}>◆</i> Tackle shop</span>
           <span><i style={{ color: PLAYER_COLOR }}>▲</i> You</span>
         </div>
         <div style={{ borderTop: '1px solid #334155', paddingTop: 9, fontSize: 12, color: '#f8fafc' }}>

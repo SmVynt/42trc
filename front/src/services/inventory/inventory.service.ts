@@ -2,6 +2,16 @@ import { http } from '../../api/http'
 import type { InventoryItem, InventoryTab } from '../../types/inventory'
 import type { User } from '../../types/user'
 
+export type RodOffer = {
+  id: number
+  name: string
+  barHeight: number
+  control: number
+  catchRate: number
+  price: number
+  owned: boolean
+}
+
 type RawInventoryItem = Record<string, any>
 
 const normalizeInventoryItem = (raw: RawInventoryItem): InventoryItem => {
@@ -25,6 +35,28 @@ const normalizeInventoryItem = (raw: RawInventoryItem): InventoryItem => {
 }
 
 export const inventoryService = {
+  getRods(token: string) {
+    return http<RodOffer[]>('/api/fishing/shop', {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  },
+
+  buyRod(token: string, rodId: number) {
+    return http<{ user: User }>('/api/fishing/buy', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rodId }),
+    })
+  },
+
+  sell(token: string, inventoryId: number, quantity: number) {
+    return http<{ wallet: number; remainingQuantity: number }>('/api/v1/inventory/sell', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ inventory_id: inventoryId, quantity }),
+    })
+  },
+
   async getItems(token: string, tab: InventoryTab): Promise<InventoryItem[]> {
     const response = await http<{ inventory: RawInventoryItem[] }>(`/api/v1/inventory?tab=${tab}`, {
       headers: { Authorization: `Bearer ${token}` },

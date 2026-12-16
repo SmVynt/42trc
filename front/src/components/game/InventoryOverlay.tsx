@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { inventoryActive } from './fishing/FishingState'
 import { authService } from '../../services/auth/auth.service'
 import { useAuth } from '../../hooks/useAuth'
-import { inventoryService } from '../../services/inventory/inventory.service'
+import { inventoryService, type RodOffer } from '../../services/inventory/inventory.service'
 import { tokenService } from '../../storage/token.service'
 import type { InventoryItem, InventoryTab } from '../../types/inventory'
 
@@ -22,14 +22,6 @@ const EQUIPMENT_SLOTS = [
 	{ label: 'Glasses', category: 'Glasses', field: 'equippedGlasses' as const },
 	{ label: 'Face', category: 'Face', field: 'equippedFace' as const },
 ]
-
-type Rod = {
-	id: number
-	name: string
-	barHeight: number
-	control: number
-	catchRate: number
-}
 
 type InventoryView = InventoryTab | 'rods'
 
@@ -72,7 +64,7 @@ const InventoryOverlay = ({ onClose, equippedRodId = null, onEquip }: InventoryO
 	const { user, updateUser } = useAuth()
 	const [tab, setTab] = useState<InventoryView>('cosmetics')
 	const [items, setItems] = useState<InventoryItem[]>([])
-	const [rods, setRods] = useState<Rod[]>([])
+	const [rods, setRods] = useState<RodOffer[]>([])
 	const [loading, setLoading] = useState(true)
 	const [equipping, setEquipping] = useState<string | null>(null)
 	const [message, setMessage] = useState('')
@@ -99,10 +91,8 @@ const InventoryOverlay = ({ onClose, equippedRodId = null, onEquip }: InventoryO
 
 			try {
 				if (tab === 'rods') {
-					const response = await fetch('/api/fishing/rods')
-					if (!response.ok) throw new Error('Failed to load rods.')
-					const rodList: Rod[] = await response.json()
-					if (active) setRods(rodList)
+					const rodList = await inventoryService.getRods(token)
+					if (active) setRods(rodList.filter(rod => rod.owned))
 					return
 				}
 
