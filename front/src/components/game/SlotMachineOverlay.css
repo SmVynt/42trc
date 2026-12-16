@@ -1,7 +1,7 @@
 .arcade-overlay {
   display: grid;
   place-items: center;
-  padding: 16px;
+  padding: 20px 16px 38px;
   position: fixed;
   inset: 0;
   z-index: 30;
@@ -15,10 +15,15 @@
   width: min(490px,100%);
   min-width: 0;
   padding: 16px;
-  border: 6px ridge #e5ba76;
+  border: 5px solid #ffc96e;
   border-radius: 46% 46% 20px 20px / 76px 76px 20px 20px;
-  background: linear-gradient(90deg,#600f21,#c42b2d 48%,#650d1b);
-  box-shadow: 0 8px #2c1721,0 20px 45px #10061499,inset 0 0 0 4px #420d19;
+  background:
+    linear-gradient(113deg, transparent 12%, #ffdb9a20 13%, transparent 32%),
+    radial-gradient(ellipse at 50% 12%, #e64636, #90142a 64%, #490f21);
+  box-shadow:
+    inset 0 3px 1px #fff3ae, inset 0 0 0 5px #822b1b, inset 0 0 18px 7px #370c1c,
+    0 2px 0 2px #8e451e, 0 6px 0 3px #50251e, 0 12px 0 4px #311622,
+    0 17px 0 4px #160f19, 0 32px 38px 6px #090411aa;
   color: #fff4ce;
   text-align: center;
   font: bold clamp(12px,3vw,16px)/1.2 system-ui;
@@ -92,18 +97,41 @@
 }
 
 .reels {
-  background: #271521;
+  position: relative;
+  background: linear-gradient(#140e18, #513f42 48%, #150c14);
   border: 6px ridge #dda961;
   border-radius: 12px;
   display: flex;
   justify-content: center;
   gap: 6px;
   padding: 6px;
-  box-shadow: 0 4px #410e15;
+  box-shadow: inset 0 5px 8px #070309, 0 -3px 2px #5c1017, 0 5px 0 #661923, 0 7px 8px #37091699;
+}
+
+.reels::before, .reels::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  z-index: 1;
+  transform: translateY(-50%);
+  border: 10px solid transparent;
+}
+
+.reels::before {
+  left: -5px;
+  border-left: 16px solid #cc1a24;
+}
+
+.reels::after {
+  right: -5px;
+  border-right: 16px solid #cc1a24;
 }
 
 .drum {
   --cell: clamp(54px,16vw,86px);
+  /* Ten faces, each spanning 36 degrees. */
+  --radius: calc(var(--cell) * 1.539);
+  perspective: 480px;
   position: relative;
   flex: 1;
   min-width: 0;
@@ -117,15 +145,24 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(#2c1025c9,transparent 27%,transparent 73%,#2c1025c9);
+  background:
+    linear-gradient(110deg, transparent 24%, #fff8 25%, #fff1 42%, transparent 43%),
+    linear-gradient(#231321ed, #68381933 23%, transparent 40% 60%, #67391e40 77%, #20111cea);
   box-shadow: inset 0 0 10px #48241b88;
 }
 
 .drum>div {
-  margin-top: calc(-.5 * var(--cell));
+  position: absolute;
+  inset: 25% 0;
+  transform-style: preserve-3d;
+  transform: translateZ(calc(-1 * var(--radius)));
 }
 
 .drum span {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  text-shadow: 0 3px 2px #582c1a40;
   display: grid;
   place-items: center;
   height: var(--cell);
@@ -134,7 +171,7 @@
 
 .rolling {
   animation: roll .32s linear infinite;
-  filter: blur(2px);
+
 }
 
 .landing {
@@ -151,10 +188,10 @@
 
 @keyframes roll {
   from {
-    transform: translateY(calc(-5 * var(--cell)));
+    transform: translateZ(calc(-1 * var(--radius))) rotateX(360deg);
   }
   to {
-    transform: translateY(0);
+    transform: translateZ(calc(-1 * var(--radius))) rotateX(0deg);
   }
 }
 
@@ -163,13 +200,13 @@
   box-shadow: 0 0 12px #fff647;
 }
 
-.match span:nth-child(2), .won strong {
+.match span:first-child, .won strong {
   animation: pop .42s ease-out 2;
 }
 
 @keyframes pop {
   50% {
-    transform: scale(1.21);
+    scale: 1.18;
   }
 }
 
@@ -178,7 +215,8 @@
   display: grid;
   align-content: center;
   min-height: 54px;
-  background: #270f1a;
+  background: repeating-linear-gradient(#280f18 0 2px, #1d0c14 2px 4px);
+  box-shadow: inset 0 4px 10px #080409, 0 1px 1px #ffcd8e;
   border: 2px inset #b87542;
   color: #ffdc81;
   border-radius: 6px;
@@ -226,7 +264,9 @@
 }
 
 .arcade-deck {
-  background: linear-gradient(#473541,#211522);
+  background: linear-gradient(#251722, #594653 10%, #332532 75%, #211522);
+  transform: perspective(600px) rotateX(9deg);
+  box-shadow: 0 3px #120c14, 0 7px #a35b2d, 0 10px #27121a, 0 14px 9px #18081299;
   padding: 14px 4px;
   border-top: 4px ridge #ffc97c;
   text-transform: uppercase;
@@ -243,6 +283,15 @@
   font: 700 clamp(14px,4vw,20px) monospace;
   color: #ffdd83;
   background: #170f19;
+  box-shadow: inset 0 3px 5px #070206, 0 1px 1px #93707b;
+  border-radius: 5px;
+  padding: 0 4px;
+}
+
+.stake button {
+  background: linear-gradient(#715665, #37222f);
+  box-shadow: inset 0 1px #c09991, 0 3px #09050a;
+  padding: 5px 8px;
 }
 
 .stake input {
@@ -262,18 +311,23 @@
 
 .arcade .play {
   color: #521927;
-  background: linear-gradient(#ffeb99,#ffaf28);
-  box-shadow: 0 5px #a84a14;
+  background: linear-gradient(#fff4af, #ffcb4e 47%, #ffb82a 50%, #ffda64);
+  box-shadow: inset 0 2px 1px #fffae4, 0 3px #c66718, 0 6px #783416, 0 8px 6px #100716;
+  border-radius: 12px;
   text-transform: uppercase;
-}
-
-.arcade .play {
-  padding: 14px 4%;
+  padding: 8px 5%;
   font-size: clamp(16px,4vw,24px);
   font-weight: 1000;
 }
 
-.arcade .play:active {
+.play kbd {
+  display: block;
+  font: bold 10px system-ui;
+  letter-spacing: .12em;
+}
+
+.arcade .play:enabled:active, .stake button:enabled:active {
+  box-shadow: inset 0 2px 3px #52192780, 0 2px #431419;
   transform: translateY(3px);
 }
 

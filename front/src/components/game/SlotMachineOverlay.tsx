@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { gamblingService } from '../../services/gambling/gambling.service'
 import type { SlotMachineResponse } from '../../types/gambling'
@@ -11,17 +11,16 @@ function Reels({ round, busy }: { round: SlotMachineResponse | null, busy: boole
   const symbols = round?.symbols ?? ['🌴', '🍍', '💎']
   return <div className="reels" aria-hidden>
     {symbols.map((symbol, i) => {
-      const strip = icons.map((_, j) => icons[(j + i * 2) % icons.length])
+      const start = icons.indexOf(symbol)
       const match = !busy && symbols.some((s, j) => j !== i && symbol === s)
       return <div className={match ? 'drum match' : 'drum'} key={i}>
-        {busy && !round ?
-          <div className="rolling">{[...strip, ...strip].map((s, j) => <span key={j}>{s}</span>)}</div> :
-          <div className={busy ? 'landing' : ''}>
-            <span>{icons[(icons.indexOf(symbol) + 1) % icons.length]}</span>
-            <span>{symbol}</span>
-            <span>{icons[(icons.indexOf(symbol) + 4) % icons.length]}</span>
-            {busy && strip.map(s => <span key={s}>{s}</span>)}
-          </div>}
+        <div className={busy ? (round ? 'landing' : 'rolling') : ''}>
+          {Array.from({ length: 10 }, (_, j) => (
+            <span key={j} style={{ transform: `rotateX(${j * 36}deg) translateZ(var(--radius))` }}>
+              {icons[(start + j) % icons.length]}
+            </span>
+          ))}
+        </div>
       </div>
     })}
   </div>
@@ -37,6 +36,23 @@ export default function SlotMachineOverlay({ onClose }: { onClose: () => void })
   const result = busy ? null : round
   const won = result && result.multiplier > 1
   const invalid = !Number.isSafeInteger(bet) || bet < 1 || bet > wallet
+
+  const spinButton = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.code !== 'Space' || event.defaultPrevented || event.isComposing ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+      const target = event.target
+      if (target instanceof HTMLElement && (target.isContentEditable ||
+          target.closest('input, textarea, select, [role="textbox"]'))) return
+      event.preventDefault()
+      if (!event.repeat) spinButton.current?.click()
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
 
   async function play() {
     if (!user || busy || invalid) return
@@ -87,7 +103,10 @@ export default function SlotMachineOverlay({ onClose }: { onClose: () => void })
               <button aria-label="Increase bet" disabled={busy || bet >= wallet} onClick={() => setBet(bet + 1)}>+</button>
             </div>
           </div>
-          <button className="play" disabled={busy || invalid} onClick={play}>Spin</button>
+          <button ref={spinButton} className="play" disabled={busy || invalid} onClick={play}
+            aria-keyshortcuts="Space">
+            Spin <kbd>Space</kbd>
+          </button>
         </div>
         {invalid && !busy && <small>{wallet ? 'Enter a whole bet from 1 to ' + wallet : 'No coins left'}</small>}
       </section>
