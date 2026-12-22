@@ -393,14 +393,11 @@ const Player = ({ user, isPaused = false, onSlotNearby, onFishingSpotNearby, onP
       const position = controlsRef.current.getPosition()
       onPositionChange({ x: position.x, y: position.y, z: position.z, rotY: controlsRef.current.currentRotationY })
     }
-  })
 
-  // Late game loop - camera updates (priority -1 runs after physics simulation step)
-  useFrame(() => {
     if (controlsRef.current) {
       controlsRef.current.updateCamera()
     }
-  }, -1)
+  })
 
   return <PlayerModel user={user} controlsRef={controlsRef} controllerRef={controllerRef} />
 }
